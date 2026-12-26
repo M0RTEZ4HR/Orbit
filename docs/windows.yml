@@ -1,0 +1,22 @@
+name: Windows
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rust and Windows SDK checks
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          ./scripts/verify.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-windows-x64
+          path: dist/
+          if-no-files-found: error

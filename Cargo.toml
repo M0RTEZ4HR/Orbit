@@ -1,0 +1,36 @@
+[package]
+name = "codex-orbit"
+version = "1.1.0"
+edition = "2024"
+authors = ["M0RTEZ4HR"]
+rust-version = "1.91"
+description = "Windows tray switcher for local Codex and Antigravity profiles"
+license = "MIT"
+publish = false
+autobins = false
+
+[[bin]]
+name = "Orbit"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["parsing", "formatting"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography",
+  "Win32_Security_Credentials", "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Threading", "Win32_System_Time", "Win32_System_RemoteDesktop",
+  "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_SystemInformation",
+  "Win32_System_Diagnostics_ToolHelp", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus",
+  "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell",
+  "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Controls"
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

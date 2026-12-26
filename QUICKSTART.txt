@@ -1,0 +1,27 @@
+Orbit 1.1.0 for Windows x64 • M0RTEZ4HR
+
+Quit any earlier Orbit using its tray icon before opening Orbit.exe.
+Run Orbit.exe --demo to explore fictional profiles without signing in.
+
+1. Choose Codex or Antigravity. Select Save current sign-in or Sign in with browser.
+2. Choose Add account → Browser sign-in for another authorized account.
+3. Save your work before selecting Switch. Switch & restart can force Codex
+   Desktop to quit after four seconds and open it with the selected profile.
+   Open a new CLI session after switching.
+4. Click a card for exact local times. Press F5 to refresh remaining quota.
+5. Open Settings to choose a theme or switch from English to Persian.
+6. Close hides the popup. Right-click the tray icon to quit Orbit.
+
+Codex requires file-backed ChatGPT sign-in. Use the same home for Desktop
+and CLI. Install the provider CLI for browser login and quota updates.
+The portable build is unsigned. Keep the license and notices with the EXE.
+Never share local profile data, login files or screenshots of real accounts.
+
+https://github.com/M0RTEZ4HR/Orbit
+
+راهنمای فارسی
+از بخش تنظیمات و گزینهٔ Language زبان فارسی را انتخاب کنید.
+ورود فعلی را ذخیره کنید و از بخش افزودن حساب، حساب دوم را وارد کنید.
+پیش از تعویض، کارها را ذخیره کنید. ممکن است کدکس پس از چهار ثانیه به اجبار بسته شود.
+پس از تعویض، اوربیت تلاش می‌کند کدکس را با حساب انتخاب‌شده باز کند.
+https://github.com/M0RTEZ4HR/Orbit/blob/main/README.fa.md

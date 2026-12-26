@@ -1,0 +1,79 @@
+<h1 align="center">Orbit</h1>
+<p align="center"><strong>Codex &amp; Antigravity profiles in your Windows tray</strong><br>
+Windows 10 / 11 x64 · Rust · English &amp; فارسی · MIT<br>
+Developed by <a href="https://github.com/M0RTEZ4HR">M0RTEZ4HR</a></p>
+
+<p align="center">
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.1.0/Orbit-1.1.0-windows-x64.zip"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.1.0/Orbit.exe">Portable EXE</a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.1.0">Release notes &amp; checksums</a> ·
+  <a href="README.fa.md">راهنمای فارسی</a>
+</p>
+
+Check which profile is active, how much quota is left and when it resets. Choose a saved account and Orbit can reopen Codex Desktop with that profile. Everything fits in a single popup next to the clock.
+
+<p align="center">
+  <img src="docs/images/orbit-en.png" width="365" alt="Four demo profiles with five-hour and weekly quota rings">
+  <img src="docs/images/detail-en.png" width="365" alt="Local reset times, last refresh, last switch and plan details">
+</p>
+
+All screenshots use fictional profiles. A fresh installation includes no saved accounts. **Try it without signing in** with `Orbit.exe --demo`. Switching in demo mode only changes the preview.
+
+## Get started
+
+1. **Open Orbit.** Extract the [Windows ZIP](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.1.0/Orbit-1.1.0-windows-x64.zip) into your own folder and run `Orbit.exe`. The portable build is unsigned. If upgrading, quit the previous Orbit from the tray first.
+2. **Save your first profile.** Select Codex or Antigravity. Choose **Save current sign-in** if already signed in, or **Sign in with browser**. Browser sign-in and live quota checks need the provider's installed CLI.
+3. **Add another profile.** Select **Add account → Browser sign-in** and complete the provider's sign-in. Give each workspace its own sign-in. Open a card to edit its label or reorder the list.
+4. **Switch accounts.** Save your work, choose **Switch** on the destination card and confirm. On supported Codex installations, **Switch & restart** closes Desktop, checks the local selection and opens Desktop automatically. Check the active card. If Orbit requests a manual reopen, launch Desktop again.
+5. **Read the rings.** Each percentage shows remaining quota. Click the card for local reset times down to the second. Press **F5** to refresh. **Due** means the reset time has passed and a new reading is needed. A dash means data is unavailable.
+
+> [!WARNING]
+> After confirmation, Orbit may force Codex Desktop to exit if it is still running after four seconds. Finish active tasks first. CLI sessions already in progress can retain their earlier login. Start a new session after switching. Antigravity switches independently.
+
+<p align="center">
+  <img src="docs/images/empty.png" width="245" alt="First launch without profiles">
+  <img src="docs/images/add-en.png" width="245" alt="Ways to add a profile">
+  <img src="docs/images/switch.png" width="245" alt="Confirm the destination and save your work before restarting">
+</p>
+
+## Make it yours
+
+Orbit starts in English with **Midnight**. Select the gear to choose **Pearl**, **Rose** or **Ocean**, switch to right-to-left Persian, hide names and emails, select the tray percentage or set a low-quota reminder. Automatic checks run every five minutes from the account list, even when hidden, unless disabled.
+
+<p align="center">
+  <img src="docs/images/settings-en.png" width="190" alt="Midnight settings">
+  <img src="docs/images/light.png" width="190" alt="Pearl theme">
+  <img src="docs/images/rose.png" width="190" alt="Rose theme">
+  <img src="docs/images/ocean.png" width="190" alt="Ocean theme">
+</p>
+
+| Action | Shortcut |
+| --- | --- |
+| Navigate and select | Tab, Shift+Tab, Enter |
+| Scroll accounts | Wheel, Page Up or Page Down |
+| Go back or hide | Esc |
+| Open or quit | Click the tray icon to open, right-click to quit |
+
+## Compatibility and privacy
+
+- Codex requires a file-backed ChatGPT sign-in. Desktop and the CLI must use the same Codex home. API keys, managed external logins and keyring-only storage are unsupported. With no detected Desktop installation, switching applies to new CLI sessions.
+- Orbit uses your installed provider tools. For custom installations, point `CODEX_CLI_PATH` or `ANTIGRAVITY_EXECUTABLE` at a trusted native executable. Provider sign-in and quota checks may require network access.
+- Only add accounts you are authorized to use. Saved profiles are encrypted for the current Windows user. Orbit has no telemetry service. Read [security and recovery](SECURITY.md) before sharing diagnostics. Use demo mode for screenshots.
+- Quotas, reset credits and plan dates depend on information the provider supplies. The plan date reflects the login snapshot. Orbit never redeems credits.
+
+## Performance and source
+
+The **1.01 MiB** x64 executable draws the interface with native Windows APIs. A separate worker handles provider requests so that the popup can keep updating its countdowns. In a local benchmark, saving eight synthetic profiles together took **6.91 ms** at the median across 21 writes. This measures local storage only. Provider requests and Desktop startup take additional time. See [methods and measurements](docs/engineering.md).
+
+[Download the v1.1.0 source](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.1.0/Orbit-1.1.0-source.zip). To build, install stable Rust for Windows x64 MSVC, Visual Studio C++ Build Tools and a Windows SDK. Run from the source folder in PowerShell.
+
+```powershell
+.\scripts\verify.ps1
+.\dist\Orbit.exe --demo
+```
+
+The script runs formatting, Clippy, unit tests, simulated CLI and Desktop scenarios, a release build and an isolated self-test. Add `-Ui` for the interactive demo check or `-InstalledCli` for a Codex handshake in an empty temporary home.
+
+[MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Security](SECURITY.md)
+
+Orbit is independent of OpenAI and Google.
