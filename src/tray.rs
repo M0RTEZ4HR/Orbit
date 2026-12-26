@@ -96,18 +96,7 @@ impl Tray {
         }
         data.uFlags = NIF_MESSAGE | NIF_TIP | NIF_ICON;
         let p = state.prefs;
-        let selected = state
-            .cards
-            .iter()
-            .find(|c| c.active && c.provider == state.provider);
-        let value = selected.and_then(|c| {
-            let [a, b] = c.windows(0);
-            let w = if p.short { a.or(b) } else { b.or(a) }?;
-            if w.reset.is_some_and(|t| t <= now()) || c.issue.is_some() {
-                return None;
-            }
-            Some((c.id, w.left))
-        });
+        let value = state.indicator(now());
         let mut icon = null_mut();
         let mut tip = if state.demo {
             "Orbit · Demo".to_string()
@@ -169,6 +158,14 @@ impl Tray {
             for (id, name) in [
                 (1, s.t("Open Orbit", "باز کردن اوربیت")),
                 (2, s.t("Settings", "تنظیمات")),
+                (
+                    4,
+                    if s.floating {
+                        s.t("Hide floating button", "پنهان کردن دکمهٔ شناور")
+                    } else {
+                        s.t("Show floating button", "نمایش دکمهٔ شناور")
+                    },
+                ),
                 (3, s.t("Quit", "خروج")),
             ] {
                 AppendMenuW(menu, MF_STRING, id, wide(name).as_ptr());

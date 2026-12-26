@@ -295,7 +295,7 @@ impl Desktop {
         }
         Ok(found)
     }
-    fn stop(&self, apps: &Vec<Instance>, cancel: &AtomicBool) -> Result<()> {
+    fn close_group(&self, apps: &Vec<Instance>, cancel: &AtomicBool) -> Result<()> {
         if cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
         }
@@ -322,10 +322,33 @@ impl Desktop {
             }
             thread::sleep(Duration::from_millis(80));
         }
-        if !self.instances()?.is_empty() {
-            return Err(Error::Conflict);
-        }
         Ok(())
+    }
+
+    fn stop(&self, apps: &Vec<Instance>, cancel: &AtomicBool) -> Result<()> {
+        self.close_group(apps, cancel)?;
+        // A tray helper can be created after the initial process snapshot.
+        // Require a quiet interval and allow just one additional close of that installation.
+        let mut retried = false;
+        loop {
+            let mut remaining = self.instances()?;
+            if remaining.is_empty() {
+                thread::sleep(Duration::from_millis(280));
+                remaining = self.instances()?;
+                if remaining.is_empty() {
+                    return Ok(());
+                }
+            }
+            if retried
+                || remaining
+                    .iter()
+                    .any(|p| p.launch != apps[0].launch || p.path != apps[0].path)
+            {
+                return Err(Error::Conflict);
+            }
+            retried = true;
+            self.close_group(&remaining, cancel)?;
+        }
     }
 
     fn open_checked(&self, launch: &Launch) -> Result<()> {
@@ -516,11 +539,23 @@ mod tests {
         });
         assert_eq!(r, Err(Error::Cancelled));
         assert_eq!(d.seen(), previous);
+        assert!(!d.temp.0.join("close-requested").exists());
         assert_eq!(d.db.active_id(P), Ok(Some(1)));
         assert_eq!(d.switch(), Ok(Notice::Switched));
         assert!(d.temp.0.join("close-requested").exists());
         assert!(d.seen().ends_with(" target"));
     }
+    #[test]
+    #[ignore = "requires a locally built mock desktop"]
+    fn desktop_flow_new_tray_helper() {
+        let mut d = Demo::new("respawn");
+        d.start();
+        assert_eq!(d.switch(), Ok(Notice::Switched));
+        assert!(d.temp.0.join("respawned").is_file());
+        assert!(d.seen().ends_with(" target"));
+        assert_eq!(d.db.active_id(P), Ok(Some(d.id)));
+    }
+
     #[test]
     #[ignore = "requires a locally built mock desktop"]
     fn desktop_flow_block_unmanaged_and_recover_commit() {

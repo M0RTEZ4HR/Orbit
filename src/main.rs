@@ -3,6 +3,7 @@ mod cli;
 mod credential;
 mod desktop;
 mod engine;
+mod floating;
 mod model;
 mod paint;
 mod platform;

@@ -78,6 +78,10 @@ fn main() {
         while unsafe { PeekMessageW(&mut msg, null_mut(), 0, 0, 1) } != 0 {
             if msg.id == 0x10 {
                 fs::write(dir.join("close-requested"), "yes").unwrap();
+                if mode == "respawn" && !dir.join("respawned").exists() {
+                    fs::write(dir.join("respawned"), "yes").unwrap();
+                    let _helper = std::process::Command::new(&exe).spawn().unwrap();
+                }
                 if mode == "tray" {
                     continue;
                 }

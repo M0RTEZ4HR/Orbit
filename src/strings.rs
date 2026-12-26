@@ -11,6 +11,7 @@ pub fn status(s: Notice, fa: bool) -> String {
         Notice::Switched => ("Account switched", "حساب فعال تغییر کرد"),
         Notice::Removed => ("Saved profile removed", "حساب از فهرست حذف شد"),
         Notice::Refreshed => ("Usage updated", "سهمیه‌ها به‌روز شدند"),
+        Notice::Refreshing => ("Refreshing usage…", "در حال تازه‌سازی سهمیه…"),
         Notice::Reopen => (
             "Switched. Open Codex again.",
             "حساب تغییر کرد. کدکس را دوباره باز کنید",
@@ -81,8 +82,8 @@ pub fn status(s: Notice, fa: bool) -> String {
                 "این حساب هم‌اکنون فعال است",
             ),
             Error::Desktop => (
-                "Check that Codex Desktop has exited",
-                "از بسته بودن کدکس مطمئن شوید",
+                "Could not restart Codex. Retry switch.",
+                "اجرای دوبارهٔ کدکس ناموفق بود. دوباره تلاش کنید",
             ),
             Error::Recovery => (
                 "Check the active login before continuing",

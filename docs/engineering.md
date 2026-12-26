@@ -6,6 +6,12 @@ Orbit combines one Rust application, a single writer for provider operations and
 
 Each CLI read gets a fresh private home. A bounded line reader accepts JSON replies by request ID and ignores unrelated notifications. The only alternative encoding is one retry without parameters for invalid-parameter errors on two read methods. Operations use finite deadlines. Polls run sequentially to limit child processes. Automatic polling starts on launch and runs at five-minute intervals from the home view. The visible UI calculates countdowns from a single wall-clock reading per frame. A due window loses its percentage until refreshed. Optional timestamps use Windows local time rules for the target instant.
 
+## Floating launcher
+
+A separate topmost Win32 tool window draws a quota ring without taking focus. The panel closes only on an explicit hide action. Orbit retries tray registration and keeps the panel accessible if Windows cannot display either launcher. Positioning uses monitor work areas, including negative coordinates and DPI scaling.
+
+The geometry test compares three drag behaviors on a grid of points. Fixed edge centers lose the desired position along the edge. Snapping continuously preserves that coordinate but increases the distance between the pointer and button during a drag. Snapping on release gives the same minimum final distance with zero tracking error inside the tested area. The UI test also moves the real demo button to each edge, opens the panel, and verifies its bounds.
+
 ## Measured storage comparison
 
 A local Windows x64 run with Rust 1.101.0 used 21 full-batch writes for each combination, 4096 synthetic bytes per profile. Each method encrypts with current-user DPAPI. Independent files and the snapshot use flushed replacements. The append journal encrypts each entry and flushes once per batch. Timings are microseconds in the default test build, reported as median / 95th percentile. Run `cargo test --locked compare_layouts -- --ignored --nocapture` on the intended machine to repeat.
@@ -18,7 +24,7 @@ A local Windows x64 run with Rust 1.101.0 used 21 full-batch writes for each com
 
 The snapshot won both multi-profile cases on this run. It also provides a single commit point for the registry, active metadata, labels and preferences. The journal won the one-profile case but needs replay and eventual compaction. A snapshot rewrites the full vault even for a single small change. The comparison measures full-batch persistence only. It excludes network, UI and parsing costs and does not predict single-profile polling throughput. Limits are 128 profiles, 256 KiB per credential and 16 MiB per encrypted vault.
 
-The Windows EXE in the supplied repository was 101,364,246 bytes. The unsigned Orbit 1.1.0 x64 build measured about 1.01 MiB including the static CRT and multi-size icon. The distributions differ in runtime and feature coverage. This compares disk footprint only. No claim of universal performance leadership is made.
+The Windows EXE in the supplied repository was 101,364,246 bytes. The unsigned Orbit 1.2.0 x64 build measured about 1.02 MiB including the static CRT and multi-size icon. The distributions differ in runtime and feature coverage. This compares disk footprint only. No claim of universal performance leadership is made.
 
 ## Validation
 

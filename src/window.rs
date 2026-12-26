@@ -1,6 +1,7 @@
 //! UI thread. All I/O except the explicit startup toggle runs in the vault worker.
 use crate::{
-    engine::{Notice, Report, Task, Worker},
+    engine::{Notice, Report, Scope, Task, Worker},
+    floating::{Area, Button, Dock, Event},
     model::*,
     paint::*,
     platform::wide,
@@ -41,7 +42,9 @@ struct App {
     pending: Option<Task>,
     quitting: bool,
     recent: Instant,
-    auto_hide: bool,
+    button: Option<Button>,
+    last_indicator: Option<(u64, u8)>,
+    next_retry: Instant,
 }
 
 impl App {
@@ -56,6 +59,8 @@ impl App {
         self.state.busy = self.worker.as_ref().is_some_and(|w| w.send(task.clone()));
         self.state.status = if !self.state.busy {
             Notice::Failed(Error::Busy)
+        } else if matches!(task, Task::Refresh(_)) {
+            Notice::Refreshing
         } else if matches!(task, Task::Login(_)) {
             Notice::Browser
         } else {
@@ -66,6 +71,7 @@ impl App {
         self.repaint();
     }
     fn simulate(&mut self, task: Task) {
+        let preview_refresh = matches!(task, Task::Refresh(_));
         let s = &mut self.state;
         match task {
             Task::Prefs(p) => s.prefs = p,
@@ -98,8 +104,8 @@ impl App {
                 s.cards.retain(|c| c.id != id || c.active);
                 s.go(Page::Home)
             }
-            Task::Refresh(_) => {
-                for c in &mut s.cards {
+            Task::Refresh(scope) => {
+                for c in s.cards.iter_mut().filter(|c| scope.includes(c)) {
                     c.usage.checked = now();
                 }
             }
@@ -107,8 +113,14 @@ impl App {
                 s.go(Page::Home);
             }
         }
-        s.status = Notice::Demo;
+        s.status = if preview_refresh {
+            Notice::Refreshed
+        } else {
+            Notice::Demo
+        };
+        self.recent = Instant::now();
         self.tray.update(s, false);
+        self.repaint();
     }
     fn report(&mut self, r: Report) {
         let s = &mut self.state;
@@ -137,12 +149,12 @@ impl App {
                             s.provider = c.provider;
                         }
                         if s.prefs.poll {
-                            refresh = Some(Task::Refresh(r.selected))
+                            refresh = Some(Task::Refresh(r.selected.map_or(Scope::All, Scope::One)))
                         }
                     }
                     Some(Task::Note(id, _)) => s.go(Page::Detail(id)),
                     Some(Task::Load) if s.prefs.poll && !s.cards.is_empty() => {
-                        refresh = Some(Task::Refresh(None))
+                        refresh = Some(Task::Refresh(Scope::All))
                     }
                     _ => {}
                 }
@@ -162,11 +174,26 @@ impl App {
         while let Some(r) = self.worker.as_ref().and_then(|w| w.reports.try_recv().ok()) {
             self.report(r);
         }
+        if self.state.refreshing() {
+            self.state.spin = (self.state.spin + 36) % 360;
+            self.repaint();
+        }
         let time = now();
         if time == self.last {
             return;
         }
         self.last = time;
+        let value = self.state.indicator(time);
+        if value != self.last_indicator
+            || (!self.tray.registered() && Instant::now() >= self.next_retry)
+        {
+            self.tray.update(&self.state, false);
+            self.last_indicator = value;
+            self.next_retry = Instant::now() + Duration::from_secs(3);
+            if let Some(b) = &self.button {
+                b.invalidate();
+            }
+        }
         if self.recent.elapsed() > Duration::from_secs(8)
             && !self.state.busy
             && matches!(
@@ -188,13 +215,16 @@ impl App {
             && Instant::now() >= self.next
         {
             self.next = Instant::now() + Duration::from_secs(300);
-            self.post(Task::Refresh(None));
+            self.post(Task::Refresh(Scope::All));
         }
         if unsafe { IsWindowVisible(self.hwnd) } != 0 {
             self.repaint();
         }
     }
     fn repaint(&self) {
+        if let Some(b) = &self.button {
+            b.invalidate();
+        }
         unsafe {
             InvalidateRect(self.hwnd, null(), 0);
         }
@@ -281,16 +311,26 @@ impl App {
     fn hide(&mut self) {
         self.edit_done();
         self.state.go(Page::Home);
-        if !self.tray.registered() {
-            self.quit();
-            return;
+        if !self.tray.registered() && !self.button.as_ref().is_some_and(Button::visible) {
+            self.tray.update(&self.state, false);
+            if !self.tray.registered() {
+                if let Some(b) = &self.button {
+                    self.state.floating = true;
+                    b.display(true, false);
+                } else {
+                    self.state.status = Notice::Failed(Error::Storage);
+                    self.repaint();
+                    return;
+                }
+            }
         }
         unsafe {
             ShowWindow(self.hwnd, SW_HIDE);
         }
     }
     fn show(&mut self) {
-        let (x, y, w, h, scale) = geometry();
+        let dock = self.button.as_ref().filter(|b| b.visible()).map(|b| b.dock);
+        let (x, y, w, h, scale) = geometry(dock);
         if ((self.scale - scale).abs() > 0.001 || self.canvas.width != w || self.canvas.height != h)
             && let Ok(canvas) = Canvas::new(w, h, scale)
         {
@@ -313,6 +353,18 @@ impl App {
             });
         }
         self.repaint();
+    }
+    fn menu(&mut self) {
+        match self.tray.menu(&self.state) {
+            1 => self.show(),
+            2 => {
+                self.action(Action::Settings);
+                self.show()
+            }
+            3 => self.quit(),
+            4 => self.action(Action::Floating),
+            _ => {}
+        }
     }
     fn action(&mut self, a: Action) {
         use Action::*;
@@ -364,12 +416,14 @@ impl App {
             },
             Up(id) | Down(id) => self.post(Task::Reorder(id, matches!(a, Down(_)))),
             Refresh => {
-                let which = if let Page::Detail(id) = s.page {
-                    Some(id)
-                } else {
-                    None
+                let which = match s.page {
+                    Page::Detail(id) => Scope::One(id),
+                    Page::Home => Scope::Provider(p),
+                    _ => return,
                 };
-                self.next = Instant::now() + Duration::from_secs(300);
+                if !s.cards.iter().any(|c| which.includes(c)) {
+                    return;
+                }
                 self.post(Task::Refresh(which));
             }
             Current => self.post(Task::Current(p)),
@@ -385,6 +439,20 @@ impl App {
             TryDemo => {
                 if let Ok(path) = std::env::current_exe() {
                     let _ = std::process::Command::new(path).arg("--demo").spawn();
+                }
+            }
+            Floating => {
+                if let Some(b) = &self.button {
+                    if s.floating
+                        && !self.tray.registered()
+                        && unsafe { IsWindowVisible(self.hwnd) } == 0
+                    {
+                        return;
+                    }
+                    s.floating = !s.floating;
+                    b.display(s.floating, true);
+                } else {
+                    s.status = Notice::Failed(Error::Storage);
                 }
             }
             Startup => {
@@ -499,7 +567,7 @@ impl App {
                 }
                 WM_LBUTTONDOWN => {
                     self.state.pressed = self.state.at(x, y);
-                    if self.state.pressed.is_none() && y < 58 {
+                    if self.state.pressed.is_none() && y < 58 && (64..=304).contains(&x) {
                         PostMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
                     } else {
                         SetCapture(self.hwnd);
@@ -517,29 +585,23 @@ impl App {
                 }
                 WM_MOUSEWHEEL => self.scroll(-((w >> 16) as i16 as i32) * 56 / 120),
                 WM_CLOSE => self.hide(),
-                WM_ACTIVATE
-                    if w & 0xffff == WA_INACTIVE as usize
-                        && self.auto_hide
-                        && self.state.page == Page::Home
-                        && !self.state.busy =>
-                {
-                    self.hide()
-                }
-                TRAY if l as u32 == WM_LBUTTONUP => {
-                    self.auto_hide = true;
-                    self.show();
-                }
-                TRAY if l as u32 == WM_RBUTTONUP => match self.tray.menu(&self.state) {
-                    1 => self.show(),
-                    2 => {
-                        self.action(Action::Settings);
-                        self.show()
+                WM_DISPLAYCHANGE | WM_SETTINGCHANGE => {
+                    if let Some(b) = &mut self.button {
+                        b.redock();
                     }
-                    3 => self.quit(),
-                    _ => {}
-                },
+                    if IsWindowVisible(self.hwnd) != 0 {
+                        self.show();
+                    }
+                }
+                TRAY if l as u32 == WM_LBUTTONUP => self.show(),
+                TRAY if l as u32 == WM_RBUTTONUP => self.menu(),
                 SHOW => self.show(),
-                n if n == self.taskbar => self.tray.update(&self.state, true),
+                n if n == self.taskbar => {
+                    self.tray.update(&self.state, true);
+                    if let Some(b) = &mut self.button {
+                        b.redock();
+                    }
+                }
                 _ => return None,
             }
         }
@@ -547,6 +609,41 @@ impl App {
     }
 }
 
+unsafe extern "system" fn button_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if msg == WM_ERASEBKGND {
+        return 1;
+    }
+    if msg == WM_MOUSEACTIVATE {
+        return MA_NOACTIVATE as isize;
+    }
+    if msg == WM_CLOSE {
+        return 0;
+    }
+    let response = APP.with(|cell| {
+        let mut slot = cell.try_borrow_mut().ok()?;
+        let app = slot.as_mut()?;
+        match app.button.as_mut()?.message(&app.state, msg, w, l) {
+            Event::Click => {
+                if unsafe { IsWindowVisible(app.hwnd) } != 0
+                    && unsafe { GetForegroundWindow() } == app.hwnd
+                    && app.state.page == Page::Home
+                {
+                    app.hide()
+                } else {
+                    if !app.state.busy && app.edit.is_null() {
+                        app.state.go(Page::Home);
+                    }
+                    app.show()
+                }
+            }
+            Event::Menu => app.menu(),
+            Event::Default => return None,
+            Event::Handled => {}
+        }
+        Some(0)
+    });
+    response.unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, w, l) })
+}
 unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if msg == WM_ERASEBKGND {
         return 1;
@@ -557,32 +654,35 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     }
     // Reentrant window messages must not alias a mutable Rust reference.
     let response = APP.with(|cell| cell.try_borrow_mut().ok()?.as_mut()?.message(msg, w, l));
+    if msg == WM_CLOSE && response.is_none() {
+        unsafe {
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+        return 0;
+    }
     response.unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, w, l) })
 }
 
-fn geometry() -> (i32, i32, i32, i32, f32) {
-    unsafe {
+fn geometry(dock: Option<Dock>) -> (i32, i32, i32, i32, f32) {
+    let work = dock.map(|d| d.area).unwrap_or_else(|| {
         let mut cursor = POINT::default();
-        GetCursorPos(&mut cursor);
-        let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
-        let mut info = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        GetMonitorInfoW(monitor, &mut info);
-        let work = info.rcWork;
-        let (mut dx, mut dy) = (96, 96);
-        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
-        let scale = (dx as f32 / 96.)
-            .min((work.bottom - work.top - 24) as f32 / HEIGHT as f32)
-            .min((work.right - work.left - 24) as f32 / WIDTH as f32)
-            .max(0.5);
-        let (w, h) = (
-            (WIDTH as f32 * scale).round() as i32,
-            (HEIGHT as f32 * scale).round() as i32,
-        );
-        (work.right - w - 12, work.bottom - h - 12, w, h, scale)
-    }
+        unsafe {
+            GetCursorPos(&mut cursor);
+        }
+        Area::near(cursor.x, cursor.y)
+    });
+    let scale = (work.dpi as f32 / 96.)
+        .min((work.b - work.t - 24) as f32 / HEIGHT as f32)
+        .min((work.r - work.l - 24) as f32 / WIDTH as f32)
+        .max(0.5);
+    let (w, h) = (
+        (WIDTH as f32 * scale).round() as i32,
+        (HEIGHT as f32 * scale).round() as i32,
+    );
+    let (x, y) = dock
+        .map(|d| d.popup(w, h))
+        .unwrap_or((work.r - w - 12, work.b - h - 12));
+    (x, y, w, h, scale)
 }
 pub fn run(demo: bool, hidden: bool) -> Result<()> {
     unsafe {
@@ -630,7 +730,7 @@ pub fn run(demo: bool, hidden: bool) -> Result<()> {
         if RegisterClassW(&wc) == 0 {
             return Err(Error::Storage);
         }
-        let (x, y, w, h, scale) = geometry();
+        let (x, y, w, h, scale) = geometry(None);
         let hwnd = CreateWindowExW(
             WS_EX_TOOLWINDOW,
             class.as_ptr(),
@@ -663,6 +763,10 @@ pub fn run(demo: bool, hidden: bool) -> Result<()> {
         if !demo {
             state.start = tray::startup(None).unwrap_or(false);
         }
+        let button = Button::create(Some(button_proc), &mut state).ok();
+        if button.is_none() {
+            state.floating = false
+        }
         let mut app = App {
             hwnd,
             canvas: Canvas::new(w, h, scale)?,
@@ -678,18 +782,26 @@ pub fn run(demo: bool, hidden: bool) -> Result<()> {
             pending: None,
             quitting: false,
             recent: Instant::now(),
-            auto_hide: false,
+            button,
+            last_indicator: None,
+            next_retry: Instant::now(),
         };
         app.tray.update(&app.state, false);
         if !demo {
             app.post(Task::Load);
         }
         let visible = !hidden || !app.tray.registered();
-        APP.with(|slot| slot.replace(Some(app)));
-        if visible {
-            ShowWindow(hwnd, SW_SHOWNORMAL);
-            SetForegroundWindow(hwnd);
-        }
+        APP.with(|slot| {
+            slot.replace(Some(app));
+            if let Some(app) = slot.borrow_mut().as_mut() {
+                if let Some(b) = &app.button {
+                    b.display(app.state.floating, false);
+                }
+                if visible {
+                    app.show()
+                }
+            }
+        });
         SetTimer(hwnd, 1, 140, None);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {

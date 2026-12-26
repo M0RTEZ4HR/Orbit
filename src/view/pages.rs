@@ -153,6 +153,12 @@ impl Ui<'_> {
                 false,
             ),
             (
+                Action::Floating,
+                self.t("Floating button", "دکمهٔ شناور"),
+                "",
+                s.floating,
+            ),
+            (
                 Action::Startup,
                 self.t("Start at Windows sign-in", "اجرا هنگام ورود به ویندوز"),
                 "",
@@ -162,14 +168,14 @@ impl Ui<'_> {
         .into_iter()
         .enumerate()
         {
-            let y = 190 + i as i32 * 66;
-            let rect = Rect(20, y, 428, 60);
+            let y = 188 + i as i32 * 57;
+            let rect = Rect(20, y, 428, 51);
             let hot = self.hit(rect, a);
             self.c
                 .rect(rect, 14, if hot { self.p.raised } else { self.p.surface });
-            self.label(Rect(36, y, 274, 60), title, Strong, 15, self.p.ink);
+            self.label(Rect(36, y, 274, 51), title, Strong, 15, self.p.ink);
             if value.is_empty() {
-                let track = self.r(Rect(382, y + 18, 46, 24));
+                let track = self.r(Rect(382, y + 14, 46, 24));
                 self.c
                     .rect(track, 12, if on { self.p.mint } else { self.p.track });
                 self.c.dot(
@@ -179,8 +185,8 @@ impl Ui<'_> {
                     if on { self.p.on_mint } else { self.p.dim },
                 );
             } else {
-                self.center(Rect(302, y + 8, 104, 44), value, Strong, 15, self.p.mint);
-                self.icon(Rect(400, y + 10, 36, 40), Icon::Next, self.p.dim);
+                self.center(Rect(302, y + 4, 104, 44), value, Strong, 15, self.p.mint);
+                self.icon(Rect(400, y + 6, 36, 40), Icon::Next, self.p.dim);
             }
         }
         self.center(
@@ -417,6 +423,48 @@ impl Ui<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refresh_scope_and_expired_indicator() {
+        use crate::engine::Scope;
+        let _rt = Runtime::start().unwrap();
+        let mut s = State::new(true);
+        let c = Canvas::new(WIDTH, HEIGHT, 1.).unwrap();
+        for fa in [false, true] {
+            s.prefs.fa = fa;
+            let x = |n| if fa { WIDTH - n } else { n };
+            s.go(Page::Home);
+            s.render(&c, HEIGHT);
+            assert_eq!(s.at(x(340), 32), Some(Action::Refresh));
+            s.go(Page::Detail(1));
+            s.render(&c, HEIGHT);
+            assert_eq!(s.at(x(384), 32), Some(Action::Refresh));
+            s.busy = true;
+            s.status = Notice::Refreshing;
+            s.render(&c, HEIGHT);
+            assert!(s.refreshing());
+            assert_eq!(s.at(x(384), 32), None);
+            s.busy = false;
+        }
+        assert_eq!(s.indicator(now()), Some((1, 78)));
+        let reset = s.cards[0].windows(0)[0].unwrap().reset.unwrap();
+        assert_eq!(s.indicator(reset), None);
+        assert_eq!(
+            s.cards
+                .iter()
+                .filter(|c| Scope::Provider(Provider::Codex).includes(c))
+                .count(),
+            4
+        );
+        assert_eq!(
+            s.cards.iter().filter(|c| Scope::One(2).includes(c)).count(),
+            1
+        );
+        assert_eq!(s.cards.iter().filter(|c| Scope::All.includes(c)).count(), 6);
+        s.cards.clear();
+        s.go(Page::Home);
+        s.render(&c, HEIGHT);
+        assert!(!s.hits.iter().any(|h| h.action == Action::Refresh));
+    }
     #[test]
     fn both_directions_all_themes() {
         let _rt = Runtime::start().unwrap();

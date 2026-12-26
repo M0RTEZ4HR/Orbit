@@ -54,8 +54,15 @@ fn main() {
             assert!(!line.contains("params"));
             let path = home.join("auth.json");
             let content = std::fs::read_to_string(&path).unwrap();
-            assert!(content.contains("test-solo"));
+            let repeat = content.contains("rotated-fixture");
+            assert!(content.contains("test-solo") || repeat);
             std::fs::write(&path, content.replace("test-solo", "rotated-fixture")).unwrap();
+            if repeat {
+                println!(
+                    r#"{{"id":{id},"result":{{"accountId":"solo","rateLimits":{{"primary":{{"usedPercent":39,"windowDurationMins":300,"resetsAt":2200000000}}}}}}}}"#
+                );
+                continue;
+            }
             r#"{"accountId":"solo","rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":22,"windowDurationMins":300,"resetsAt":2200000000},"secondary":{"usedPercent":49,"windowDurationMins":10080,"resetsAt":2200000600}}},"rateLimitResetCredits":{"availableCount":3}}"#
         } else {
             panic!("unexpected request")

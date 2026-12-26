@@ -1,4 +1,4 @@
-Orbit 1.1.0 for Windows x64 • M0RTEZ4HR
+Orbit 1.2.0 for Windows x64 • M0RTEZ4HR
 
 Quit any earlier Orbit using its tray icon before opening Orbit.exe.
 Run Orbit.exe --demo to explore fictional profiles without signing in.
@@ -10,7 +10,10 @@ Run Orbit.exe --demo to explore fictional profiles without signing in.
    Open a new CLI session after switching.
 4. Click a card for exact local times. Press F5 to refresh remaining quota.
 5. Open Settings to choose a theme or switch from English to Persian.
-6. Close hides the popup. Right-click the tray icon to quit Orbit.
+6. Drag the floating circle to any edge. Click to see your plan and quotas.
+7. Close hides the popup. Right-click the circle or tray icon to quit Orbit.
+8. If upgrading, move automatic startup to this copy by turning it off in
+   the old version and back on in the new one.
 
 Codex requires file-backed ChatGPT sign-in. Use the same home for Desktop
 and CLI. Install the provider CLI for browser login and quota updates.
@@ -21,6 +24,7 @@ https://github.com/M0RTEZ4HR/Orbit
 
 راهنمای فارسی
 از بخش تنظیمات و گزینهٔ Language زبان فارسی را انتخاب کنید.
+دکمهٔ شناور را به هر لبه بکشید و با کلیک روی آن پنل حساب‌ها را باز کنید.
 ورود فعلی را ذخیره کنید و از بخش افزودن حساب، حساب دوم را وارد کنید.
 پیش از تعویض، کارها را ذخیره کنید. ممکن است کدکس پس از چهار ثانیه به اجبار بسته شود.
 پس از تعویض، اوربیت تلاش می‌کند کدکس را با حساب انتخاب‌شده باز کند.

@@ -651,6 +651,13 @@ mod tests {
         );
         assert!(restored.data.entries[0].raw.contains("rotated-fixture"));
         assert_eq!(fs::read_dir(&paths.root).unwrap().count(), 1);
+        let mut restored = restored;
+        restored
+            .poll(id, &std::sync::atomic::AtomicBool::new(false))
+            .unwrap();
+        let current = Vault::open(paths).unwrap().cards().remove(0);
+        assert_eq!(current.windows(0)[0].unwrap().left, 61);
+        assert!(current.windows(0)[1].is_none());
     }
     #[test]
     fn verify_snapshot_rotation_and_rollback() {

@@ -49,6 +49,7 @@ pub enum Action {
     Threshold,
     Tray,
     Startup,
+    Floating,
     NextGroup,
     TryDemo,
 }
@@ -66,6 +67,8 @@ pub struct State {
     pub busy: bool,
     pub demo: bool,
     pub start: bool,
+    pub floating: bool,
+    pub spin: u16,
     pub over: Option<Action>,
     pub pressed: Option<Action>,
     pub focus: Option<Action>,
@@ -75,6 +78,21 @@ pub struct State {
     pub hits: Vec<Hit>,
 }
 impl State {
+    pub fn indicator(&self, at: i64) -> Option<(u64, u8)> {
+        let c = self
+            .cards
+            .iter()
+            .find(|c| c.active && c.provider == self.provider)?;
+        let [a, b] = c.windows(0);
+        let w = if self.prefs.short { a.or(b) } else { b.or(a) }?;
+        if w.reset.is_some_and(|t| t <= at) || c.issue.is_some() {
+            return None;
+        }
+        Some((c.id, w.left))
+    }
+    pub fn refreshing(&self) -> bool {
+        self.busy && matches!(self.status, Notice::Progress(..) | Notice::Refreshing)
+    }
     pub fn new(demo: bool) -> Self {
         Self {
             cards: if demo { demo_cards(now()) } else { vec![] },
@@ -85,6 +103,8 @@ impl State {
             busy: false,
             demo,
             start: false,
+            floating: true,
+            spin: 0,
             over: None,
             pressed: None,
             focus: None,
@@ -264,9 +284,19 @@ impl Ui<'_> {
                 }
             }
             Icon::Refresh => {
-                self.c.arc(x, y, 8, -45., 289., 1.9, col);
-                line(6, -10, 6, -5);
-                line(1, -5, 6, -5)
+                if self.s.refreshing() {
+                    for angle in [0., 180.] {
+                        self.c
+                            .arc(x, y, 9, self.s.spin as f32 + angle, 115., 2.4, self.p.mint);
+                    }
+                } else {
+                    self.c.arc(x, y, 9, -155., 121., 2., col);
+                    self.c.arc(x, y, 9, 25., 121., 2., col);
+                    line(8, -10, 8, -5);
+                    line(8, -5, 3, -5);
+                    line(-8, 10, -8, 5);
+                    line(-8, 5, -3, 5)
+                }
             }
             Icon::Edit => {
                 line(-7, 7, -5, 2);
@@ -374,7 +404,9 @@ impl Ui<'_> {
                     self.p.warm,
                 );
             }
-            self.small(Rect(320, 12, 40, 40), Icon::Refresh, Action::Refresh);
+            if self.s.cards.iter().any(|c| c.provider == self.s.provider) {
+                self.small(Rect(318, 10, 44, 44), Icon::Refresh, Action::Refresh);
+            }
             self.small(Rect(364, 12, 40, 40), Icon::Cog, Action::Settings);
         } else {
             self.small(Rect(12, 12, 40, 40), Icon::Back, Action::Back);
@@ -389,7 +421,7 @@ impl Ui<'_> {
             };
             self.label(Rect(60, 8, 300, 46), title, Strong, 21, self.p.ink);
             if matches!(self.s.page, Page::Detail(_)) {
-                self.small(Rect(364, 12, 40, 40), Icon::Refresh, Action::Refresh);
+                self.small(Rect(362, 10, 44, 44), Icon::Refresh, Action::Refresh);
             }
         }
         self.small(Rect(408, 12, 40, 40), Icon::Close, Action::Hide);
@@ -402,6 +434,9 @@ impl Ui<'_> {
             let time = s
                 .cards
                 .iter()
+                .filter(|c| {
+                    c.provider == s.provider && !matches!(s.page, Page::Detail(id) if id != c.id)
+                })
                 .map(|c| c.usage.checked)
                 .max()
                 .unwrap_or_default();

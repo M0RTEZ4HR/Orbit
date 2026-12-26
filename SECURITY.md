@@ -4,6 +4,8 @@ Use only authorized accounts and trusted provider installations. Install the app
 
 ## What stays on the PC
 
+Only the floating button position and visibility are stored in the per-user registry value `HKCU\Software\Orbit\UI\FloatingV1`. Demo mode does not save this preference.
+
 The saved vault lives under `%LOCALAPPDATA%\Codex Orbit`. The vault uses Windows [DPAPI](https://learn.microsoft.com/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) in current-user mode. Orbit creates its new private directories and staging files with a DACL for the current Windows SID. It checks for reparse points and requires local absolute drive paths. Keep other users out of existing or custom parent directories. This design assumes a trusted Windows session. Another process running as the same user can access the vault or active login.
 
 The active Codex file and Antigravity provider storage keep their required formats. A CLI operation briefly creates a private `session-…` directory under the Orbit data directory, including a plaintext provider login during a usage read. The worker removes its directory on normal return, cancellation or handled error. After a crash, quit Orbit and any child CLI it started before reviewing leftover session directories. Never send those directories, a vault, a login file, or screenshots showing real accounts in a bug report.

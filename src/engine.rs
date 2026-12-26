@@ -16,7 +16,7 @@ use std::{
 #[derive(Clone)]
 pub enum Task {
     Load,
-    Refresh(Option<u64>),
+    Refresh(Scope),
     Login(Provider),
     Current(Provider),
     Import,
@@ -27,12 +27,28 @@ pub enum Task {
     Prefs(Prefs),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Scope {
+    All,
+    Provider(Provider),
+    One(u64),
+}
+impl Scope {
+    pub fn includes(self, c: &Card) -> bool {
+        match self {
+            Self::All => true,
+            Self::Provider(p) => c.provider == p,
+            Self::One(id) => c.id == id,
+        }
+    }
+}
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Notice {
     Ready,
     Saved,
     Switched,
     Removed,
     Refreshed,
+    Refreshing,
     Imported(usize, usize),
     Waiting,
     Opening,
@@ -167,11 +183,15 @@ impl Engine {
                     Notice::Switched
                 };
                 self.selected = Some(id);
+                self.issues.retain(|(i, _)| *i != id);
                 return Ok(status);
             }
             Task::Refresh(which) => {
                 let mut cards = db.cards();
-                cards.retain(|c| which.is_none_or(|id| c.id == id));
+                cards.retain(|c| which.includes(c));
+                if cards.is_empty() {
+                    return Err(Error::Missing);
+                }
                 cards.sort_by_key(|c| !c.active);
                 let mut problem = None;
                 for (i, c) in cards.iter().enumerate() {
