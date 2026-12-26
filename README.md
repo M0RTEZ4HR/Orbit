@@ -1,7 +1,8 @@
 <h1 align="center">Orbit</h1>
 <p align="center"><strong>Codex &amp; Antigravity profiles in your Windows tray</strong><br>
 Windows 10 / 11 x64 · Rust · English &amp; فارسی · MIT<br>
-Developed by <a href="https://github.com/M0RTEZ4HR">M0RTEZ4HR</a></p>
+Developed by <a href="https://github.com/M0RTEZ4HR">M0RTEZ4HR</a> · Based in Kuwait 🇰🇼<br>
+<a href="https://t.me/M0RTEZ4HR">Telegram @M0RTEZ4HR</a> · <a href="#support-orbit">Support Orbit</a></p>
 
 <p align="center">
   <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.1.0/Orbit-1.1.0-windows-x64.zip"><strong>Download for Windows</strong></a> ·
@@ -79,6 +80,19 @@ The **1.01 MiB** x64 executable draws the interface with native Windows APIs. A 
 ```
 
 The script runs formatting, Clippy, unit tests, simulated CLI and Desktop scenarios, a release build and an isolated self-test. Add `-Ui` for the interactive demo check or `-InstalledCli` for a Codex handshake in an empty temporary home.
+
+## Support Orbit
+
+Orbit is free and open source. If it saves you time, you can support development with an optional donation.
+
+| Currency | Network | Donation address |
+| --- | --- | --- |
+| Bitcoin (BTC) | Bitcoin | `1GWWKK5WK6tZu59wrtpAkA2m6rH5NAHAid` |
+| Tether (USDT) | TRON (TRC-20) | `TEkw4epTSB1prdw2GrjoQeZNKoqw1eiM5a` |
+
+Check the currency, network and full address before sending. For questions or feedback, reach me on [Telegram](https://t.me/M0RTEZ4HR).
+
+---
 
 [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Security](SECURITY.md)
 
