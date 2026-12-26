@@ -1,21 +1,32 @@
 <h1 align="center">Orbit</h1>
-<p align="center"><strong>Codex &amp; Antigravity profiles in your Windows tray</strong><br>
-Windows 10 / 11 x64 · Rust · English &amp; فارسی · MIT<br>
+<p align="center"><strong>Switch between ChatGPT accounts in Codex and manage Antigravity profiles on Windows</strong><br>
+Windows 10 / 11 x64 · Rust · English · فارسی · العربية · MIT<br>
 Developed by <a href="https://github.com/M0RTEZ4HR">M0RTEZ4HR</a> · Based in Kuwait 🇰🇼<br>
 <a href="https://t.me/M0RTEZ4HR">Telegram @M0RTEZ4HR</a> · <a href="#support-orbit">Support Orbit</a></p>
 
 <p align="center">
-  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-windows-x64.zip"><strong>Download for Windows</strong></a> ·
-  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit.exe">Portable EXE</a> ·
-  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.2.1">Release notes &amp; checksums</a> ·
-  <a href="README.fa.md">راهنمای فارسی</a>
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit-1.3.0-windows-x64.zip"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit.exe">Portable EXE</a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.3.0">Release notes &amp; checksums</a> ·
+  <a href="README.fa.md">راهنمای فارسی</a> · <a href="README.ar.md">الدليل العربي</a>
 </p>
 
-Check which profile is active, how much quota is left and when it resets. Choose a saved account and Orbit can reopen Codex Desktop with that profile. Everything fits in a single popup next to the clock.
+Use **Codex (ChatGPT)** to switch between the ChatGPT accounts you use to sign in to Codex. Check the active plan, remaining Codex quota and local reset times in one popup. Orbit can reopen Codex Desktop with the selected account. Switching applies to Codex and leaves your ChatGPT browser session alone. Antigravity has a separate account list.
+
+## New in 1.3.0
+
+Choose **Settings → Language → العربية** for an Arabic interface. English is the default on a fresh install. You can select English, فارسی or العربية directly, and Orbit remembers your choice. Existing Persian settings carry over.
+
+<p align="center">
+  <img src="docs/images/orbit-ar.png" width="270" alt="Arabic dashboard with fictional ChatGPT accounts for Codex">
+  <img src="docs/images/settings-ar.png" width="270" alt="Arabic settings showing the three language options">
+</p>
+
+All screenshots use fictional profiles or an empty account list.
 
 ## First launch and privacy
 
-**Orbit ships with no saved accounts.** The first screenshot shows the downloaded app on its first launch with no local profiles. All accounts, email addresses and quota figures in the other screenshots are fictional.
+**Orbit ships with no saved accounts.** The first screenshot below shows the downloaded app on its first launch with no local profiles. All accounts, email addresses and quota figures in the other screenshots are fictional.
 
 <p align="center">
   <img src="docs/images/first-launch.png" width="250" alt="First launch of Orbit with an empty account list and the Your first account prompt">
@@ -29,7 +40,7 @@ Orbit stores your saved profiles, preferences and cached usage data only on your
 
 ## Get started
 
-1. **Open Orbit.** Extract the [Windows ZIP](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-windows-x64.zip) into your own folder and run `Orbit.exe`. The portable build is unsigned. If upgrading, quit the previous Orbit from the tray first. If you use automatic startup, switch it off in the old version and back on in the new version.
+1. **Open Orbit.** Extract the [Windows ZIP](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit-1.3.0-windows-x64.zip) into your own folder and run `Orbit.exe`. The portable build is unsigned. If upgrading, quit the previous Orbit from the tray first. If you use automatic startup, switch it off in the old version and back on in the new version.
 2. **Save your first profile.** Select Codex or Antigravity. Choose **Save current sign-in** if already signed in, or **Sign in with browser**. Browser sign-in and live quota checks need the provider's installed CLI.
 3. **Add another profile.** Select **Add account → Browser sign-in** and complete the provider's sign-in. Give each workspace its own sign-in. Open a card to edit its label or reorder the list.
 4. **Switch accounts.** Save your work, choose **Switch** on the destination card and confirm. On supported Codex installations, **Switch & restart** closes Desktop, checks the local selection and opens Desktop automatically. Check the active card. If Orbit requests a manual reopen, launch Desktop again.
@@ -53,7 +64,7 @@ Drag the circle and release it near the left, right, top or bottom edge of any m
 
 ## Make it yours
 
-Orbit starts in English with **Midnight**. Select the gear to choose **Pearl**, **Rose** or **Ocean**, switch to right-to-left Persian, hide names and emails, select the tray percentage or set a low-quota reminder. Automatic checks run every five minutes from the account list, even when hidden, unless disabled.
+Orbit starts in English with **Midnight**. Select the gear to choose **Pearl**, **Rose** or **Ocean**, switch to right-to-left Arabic or Persian, hide names and emails, select the tray percentage or set a low-quota reminder. Automatic checks run every five minutes from the account list, even when hidden, unless disabled.
 
 <p align="center">
   <img src="docs/images/settings-en.png" width="190" alt="Midnight settings">
@@ -78,9 +89,9 @@ Orbit starts in English with **Midnight**. Select the gear to choose **Pearl**, 
 
 ## Performance and source
 
-The **1.02 MiB** x64 executable draws the interface with native Windows APIs. A separate worker handles provider requests so that the popup can keep updating its countdowns. In a local benchmark, saving eight synthetic profiles together took **6.91 ms** at the median across 21 writes. This measures local storage only. Provider requests and Desktop startup take additional time. See [methods and measurements](docs/engineering.md).
+The x64 executable (about 1 MiB) draws the interface with native Windows APIs. A separate worker handles provider requests so that the popup can keep updating its countdowns. In a local benchmark, saving eight synthetic profiles together took **6.91 ms** at the median across 21 writes. This measures local storage only. Provider requests and Desktop startup take additional time. See [methods and measurements](docs/engineering.md).
 
-[Download the v1.2.1 source](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-source.zip). To build, install stable Rust for Windows x64 MSVC, Visual Studio C++ Build Tools and a Windows SDK. Run from the source folder in PowerShell.
+[Download the v1.3.0 source](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit-1.3.0-source.zip). To build, install stable Rust for Windows x64 MSVC, Visual Studio C++ Build Tools and a Windows SDK. Run from the source folder in PowerShell.
 
 ```powershell
 .\scripts\verify.ps1

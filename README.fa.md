@@ -1,10 +1,10 @@
 # اوربیت | Orbit
 
-**مدیریت حساب‌های Codex و Antigravity در کنار ساعت ویندوز**
+**مدیریت حساب‌های ChatGPT برای ورود به Codex و حساب‌های Antigravity در ویندوز**
 
-توسعه‌دهندهٔ نسخهٔ Rust [M0RTEZ4HR](https://github.com/M0RTEZ4HR) است. اوربیت برای ویندوز ۱۰ و ۱۱ نسخهٔ ۶۴ بیتی ساخته شده و با زبان انگلیسی و تم Midnight باز می‌شود.
+توسعه‌دهندهٔ نسخهٔ Rust [M0RTEZ4HR](https://github.com/M0RTEZ4HR) است. اوربیت برای ویندوز ۱۰ و ۱۱ نسخهٔ ۶۴ بیتی ساخته شده و با زبان انگلیسی و تم Midnight باز می‌شود. در نسخهٔ ۱٫۳٫۰ از بخش **Settings → Language** مستقیماً انگلیسی، فارسی یا عربی را انتخاب کنید. زبانهٔ **Codex (ChatGPT)** حساب‌های ChatGPT را نشان می‌دهد که برای ورود به کدکس ذخیره کرده‌اید. تعویض حساب در کدکس نشست ChatGPT در مرورگر را تغییر نمی‌دهد.
 
-[دانلود بستهٔ ویندوز](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-windows-x64.zip) · [دانلود مستقیم EXE](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit.exe) · [کد منبع](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-source.zip) · [توضیحات نسخه و بررسی صحت دانلود](https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.2.1) · [English](README.md)
+[دانلود بستهٔ ویندوز](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit-1.3.0-windows-x64.zip) · [دانلود مستقیم EXE](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit.exe) · [کد منبع](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.3.0/Orbit-1.3.0-source.zip) · [توضیحات نسخه و بررسی صحت دانلود](https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.3.0) · [English](README.md) · [العربية](README.ar.md)
 
 <p align="center">
   <img src="docs/images/orbit-fa.png" width="365" alt="حساب فعال و میزان سهمیهٔ حساب‌های نمونه">
@@ -57,6 +57,6 @@
 
 ## سرعت و ساخت
 
-نسخهٔ اجرایی حدود ۱٫۰۲ مگابایت است. رابط بومی ویندوز با Rust نوشته شده و درخواست‌های سرویس جدا از نمایش پنجره پردازش می‌شوند. در ۲۱ بار آزمایش محلی، میانهٔ زمان ذخیرهٔ هم‌زمان هشت پروفایل ساختگی ۶٫۹۱ میلی‌ثانیه بود. این عدد فقط زمان ذخیرهٔ محلی را نشان می‌دهد. زمان شبکه و اجرای کدکس جداست.
+نسخهٔ اجرایی حدود ۱ مگابایت است. رابط بومی ویندوز با Rust نوشته شده و درخواست‌های سرویس جدا از نمایش پنجره پردازش می‌شوند. در ۲۱ بار آزمایش محلی، میانهٔ زمان ذخیرهٔ هم‌زمان هشت پروفایل ساختگی ۶٫۹۱ میلی‌ثانیه بود. این عدد فقط زمان ذخیرهٔ محلی را نشان می‌دهد. زمان شبکه و اجرای کدکس جداست.
 
 [دستور ساخت از سورس](README.md#performance-and-source) · [نتایج مقایسهٔ سه روش ذخیره‌سازی](docs/engineering.md) · [مجوز MIT](LICENSE)

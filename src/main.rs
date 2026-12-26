@@ -19,7 +19,7 @@ fn main() {
         std::process::exit(if store::self_test().is_ok() { 0 } else { 1 });
     }
     if let Err(e) = window::run(has("--demo"), has("--hidden")) {
-        let text = strings::status(engine::Notice::Failed(e), false);
+        let text = strings::status(engine::Notice::Failed(e), model::Locale::En);
         unsafe {
             windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
                 std::ptr::null_mut(),

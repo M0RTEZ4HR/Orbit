@@ -99,7 +99,9 @@ impl Tray {
         let value = state.indicator(now());
         let mut icon = null_mut();
         let mut tip = if state.demo {
-            "Orbit · Demo".to_string()
+            state
+                .t("Orbit · Demo", "اوربیت · نمایش", "أوربت · عرض تجريبي")
+                .to_string()
         } else {
             "Orbit".into()
         };
@@ -131,7 +133,7 @@ impl Tray {
                             "{} · {}% {}",
                             state.provider.name(),
                             n,
-                            state.t("quota remaining", "سهمیه باقی‌مانده")
+                            state.t("quota remaining", "سهمیه باقی‌مانده", "من الحصة متبقٍّ")
                         ),
                     );
                 }
@@ -156,24 +158,38 @@ impl Tray {
             GetCursorPos(&mut pt);
             let menu = CreatePopupMenu();
             for (id, name) in [
-                (1, s.t("Open Orbit", "باز کردن اوربیت")),
-                (2, s.t("Settings", "تنظیمات")),
+                (1, s.t("Open Orbit", "باز کردن اوربیت", "فتح Orbit")),
+                (2, s.t("Settings", "تنظیمات", "الإعدادات")),
                 (
                     4,
                     if s.floating {
-                        s.t("Hide floating button", "پنهان کردن دکمهٔ شناور")
+                        s.t(
+                            "Hide floating button",
+                            "پنهان کردن دکمهٔ شناور",
+                            "إخفاء الزر العائم",
+                        )
                     } else {
-                        s.t("Show floating button", "نمایش دکمهٔ شناور")
+                        s.t(
+                            "Show floating button",
+                            "نمایش دکمهٔ شناور",
+                            "إظهار الزر العائم",
+                        )
                     },
                 ),
-                (3, s.t("Quit", "خروج")),
+                (3, s.t("Quit", "خروج", "خروج")),
             ] {
                 AppendMenuW(menu, MF_STRING, id, wide(name).as_ptr());
             }
             SetForegroundWindow(self.window);
             let id = TrackPopupMenu(
                 menu,
-                TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                TPM_RETURNCMD
+                    | TPM_RIGHTBUTTON
+                    | if s.prefs.locale.rtl() {
+                        TPM_LAYOUTRTL
+                    } else {
+                        0
+                    },
                 pt.x,
                 pt.y,
                 0,

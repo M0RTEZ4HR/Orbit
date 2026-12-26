@@ -138,10 +138,50 @@ impl Card {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Locale {
+    #[default]
+    En,
+    Fa,
+    Ar,
+}
+impl Locale {
+    pub const ALL: [Self; 3] = [Self::En, Self::Fa, Self::Ar];
+    pub fn rtl(self) -> bool {
+        self != Self::En
+    }
+    pub fn pick<'a>(self, en: &'a str, fa: &'a str, ar: &'a str) -> &'a str {
+        match self {
+            Self::En => en,
+            Self::Fa => fa,
+            Self::Ar => ar,
+        }
+    }
+}
+
+// Versions through 1.2.1 stored the language as a boolean named "fa".
+fn read_locale<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> std::result::Result<Locale, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Current(Locale),
+        Legacy(bool),
+    }
+    Ok(match Saved::deserialize(input)? {
+        Saved::Current(locale) => locale,
+        Saved::Legacy(true) => Locale::Fa,
+        Saved::Legacy(false) => Locale::En,
+    })
+}
+
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq)]
 #[serde(default)]
 pub struct Prefs {
-    pub fa: bool,
+    #[serde(alias = "fa", deserialize_with = "read_locale")]
+    pub locale: Locale,
     pub theme: u8,
     pub poll: bool,
     pub low: u8,
@@ -151,7 +191,7 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
-            fa: false,
+            locale: Locale::En,
             theme: 0,
             poll: true,
             low: 10,
@@ -191,11 +231,15 @@ pub fn local(t: i64) -> String {
         s.wYear, s.wMonth, s.wDay, s.wHour, s.wMinute, s.wSecond
     )
 }
-pub fn countdown(t: i64, at: i64) -> String {
+pub fn countdown(t: i64, at: i64, locale: Locale) -> String {
     let x = t.saturating_sub(at).max(0);
     let d = x / 86400;
     let hms = format!("{:02}:{:02}:{:02}", x / 3600 % 24, x / 60 % 60, x % 60);
-    if d == 0 { hms } else { format!("{d}d {hms}") }
+    if d == 0 {
+        hms
+    } else {
+        format!("{d}{} {hms}", locale.pick("d", " ر", " ي"))
+    }
 }
 pub fn clean(s: &str, max: usize) -> String {
     s.trim()
@@ -210,9 +254,11 @@ mod tests {
     use super::*;
     #[test]
     fn exact_boundaries() {
-        assert_eq!(countdown(86401, 1), "1d 00:00:00");
-        assert_eq!(countdown(3600, 1), "00:59:59");
-        assert_eq!(countdown(1, 2), "00:00:00");
+        assert_eq!(countdown(86401, 1, Locale::En), "1d 00:00:00");
+        assert_eq!(countdown(86401, 1, Locale::Ar), "1 ي 00:00:00");
+        assert_eq!(countdown(86401, 1, Locale::Fa), "1 ر 00:00:00");
+        assert_eq!(countdown(3600, 1, Locale::Ar), "00:59:59");
+        assert_eq!(countdown(1, 2, Locale::En), "00:00:00");
         assert_eq!(parse_date("1970-01-01T04:00:00.123+03:30"), Some(1800));
         assert_eq!(local(1900000000).len(), 20);
     }

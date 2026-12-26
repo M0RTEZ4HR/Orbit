@@ -1,15 +1,16 @@
-Orbit 1.2.1 for Windows x64 • M0RTEZ4HR
+Orbit 1.3.0 for Windows x64 • M0RTEZ4HR
 
 Quit any earlier Orbit using its tray icon before opening Orbit.exe.
 Run Orbit.exe --demo to explore fictional profiles without signing in.
 
-1. Choose Codex or Antigravity. Select Save current sign-in or Sign in with browser.
+1. Choose Codex (ChatGPT) for the ChatGPT accounts you use with Codex,
+   or select Antigravity. Select Save current sign-in or Sign in with browser.
 2. Choose Add account → Browser sign-in for another authorized account.
 3. Save your work before selecting Switch. Switch & restart can force Codex
    Desktop to quit after four seconds and open it with the selected profile.
    Open a new CLI session after switching.
 4. Click a card for exact local times. Press F5 to refresh remaining quota.
-5. Open Settings to choose a theme or switch from English to Persian.
+5. Open Settings to choose a theme or select English, فارسی or العربية.
 6. Drag the floating circle to any edge. Click to see your plan and quotas.
 7. Close hides the popup. Right-click the circle or tray icon to quit Orbit.
 8. If upgrading, move automatic startup to this copy by turning it off in
@@ -29,3 +30,11 @@ https://github.com/M0RTEZ4HR/Orbit
 پیش از تعویض، کارها را ذخیره کنید. ممکن است کدکس پس از چهار ثانیه به اجبار بسته شود.
 پس از تعویض، اوربیت تلاش می‌کند کدکس را با حساب انتخاب‌شده باز کند.
 https://github.com/M0RTEZ4HR/Orbit/blob/main/README.fa.md
+
+دليل البدء السريع
+اختر العربية من قسم اللغة في الإعدادات. الإنجليزية هي اللغة الافتراضية.
+لإدارة حسابات ChatGPT التي تستخدمها مع Codex، اختر تبويب Codex (ChatGPT).
+احفظ الحساب الحالي أو سجّل الدخول عبر المتصفح، ثم أضف حسابًا آخر.
+احفظ عملك قبل التبديل. قد يُغلق تطبيق Codex إجباريًا بعد أربع ثوانٍ.
+يمكنك تجربة البرنامج بحسابات وهمية عبر تشغيل Orbit.exe --demo
+https://github.com/M0RTEZ4HR/Orbit/blob/main/README.ar.md

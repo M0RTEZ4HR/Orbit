@@ -1,4 +1,4 @@
-//! Geometry and interactions share the same layout pass, including the mirrored Persian view.
+//! Geometry and interactions share the same layout pass, including the mirrored Persian and Arabic views.
 use crate::{
     engine::{Notice, demo_cards},
     model::*,
@@ -42,7 +42,7 @@ pub enum Action {
     SaveNote,
     Up(u64),
     Down(u64),
-    Language,
+    Language(Locale),
     Theme(u8),
     Poll,
     Mask,
@@ -133,8 +133,8 @@ impl State {
     pub fn get(&self, id: u64) -> Option<&Card> {
         self.cards.iter().find(|c| c.id == id)
     }
-    pub fn t<'a>(&self, en: &'a str, fa: &'a str) -> &'a str {
-        if self.prefs.fa { fa } else { en }
+    pub fn t<'a>(&self, en: &'a str, fa: &'a str, ar: &'a str) -> &'a str {
+        self.prefs.locale.pick(en, fa, ar)
     }
     pub fn render(&mut self, c: &Canvas, height: i32) {
         let mut ui = Ui {
@@ -184,11 +184,11 @@ struct Ui<'a> {
     clip: Option<Rect>,
 }
 impl Ui<'_> {
-    fn t<'a>(&self, en: &'a str, fa: &'a str) -> &'a str {
-        self.s.t(en, fa)
+    fn t<'a>(&self, en: &'a str, fa: &'a str, ar: &'a str) -> &'a str {
+        self.s.t(en, fa, ar)
     }
     fn rtl(&self) -> bool {
-        self.s.prefs.fa
+        self.s.prefs.locale.rtl()
     }
     fn r(&self, rect: Rect) -> Rect {
         if self.rtl() { rect.mirror(WIDTH) } else { rect }
@@ -398,7 +398,7 @@ impl Ui<'_> {
             if self.s.demo {
                 self.center(
                     Rect(134, 17, 72, 30),
-                    self.t("DEMO", "نمایش"),
+                    self.t("DEMO", "نمایش", "تجريبي"),
                     Strong,
                     13,
                     self.p.warm,
@@ -411,12 +411,12 @@ impl Ui<'_> {
         } else {
             self.small(Rect(12, 12, 40, 40), Icon::Back, Action::Back);
             let title = match self.s.page {
-                Page::Settings => self.t("Settings", "تنظیمات"),
-                Page::Detail(_) => self.t("Account details", "جزئیات حساب"),
-                Page::Add => self.t("Add account", "افزودن حساب"),
-                Page::Switch(_) => self.t("Switch account", "تعویض حساب"),
-                Page::Remove(_) => self.t("Remove account", "حذف حساب"),
-                Page::Note(_) => self.t("Edit label", "ویرایش نام نمایشی"),
+                Page::Settings => self.t("Settings", "تنظیمات", "الإعدادات"),
+                Page::Detail(_) => self.t("Account details", "جزئیات حساب", "تفاصيل الحساب"),
+                Page::Add => self.t("Add account", "افزودن حساب", "إضافة حساب"),
+                Page::Switch(_) => self.t("Switch account", "تعویض حساب", "تبديل الحساب"),
+                Page::Remove(_) => self.t("Remove account", "حذف حساب", "إزالة الحساب"),
+                Page::Note(_) => self.t("Edit label", "ویرایش نام نمایشی", "تعديل الاسم"),
                 _ => "Orbit",
             };
             self.label(Rect(60, 8, 300, 46), title, Strong, 21, self.p.ink);
@@ -443,14 +443,19 @@ impl Ui<'_> {
             if time > 0 {
                 format!(
                     "{}  {}",
-                    self.t("Updated", "به‌روز شده"),
+                    self.t("Updated", "به‌روز شده", "آخر تحديث"),
                     local(time).get(12..).unwrap_or("—")
                 )
             } else {
-                self.t("Waiting for usage", "در انتظار دریافت سهمیه").into()
+                self.t(
+                    "Waiting for usage",
+                    "در انتظار دریافت سهمیه",
+                    "بانتظار بيانات الاستخدام",
+                )
+                .into()
             }
         } else {
-            status(s.status, self.rtl())
+            status(s.status, s.prefs.locale)
         };
         let issue = matches!(s.status,Notice::Failed(e) if e!=Error::Cancelled);
         let color = if issue {
@@ -483,7 +488,7 @@ impl Ui<'_> {
         if s.busy && s.status == Notice::Opening {
             self.center(
                 Rect(350, y + 14, 98, 40),
-                self.t("Verifying", "بررسی"),
+                self.t("Verifying", "بررسی", "جارٍ التحقق"),
                 Strong,
                 13,
                 self.p.mint,
@@ -491,18 +496,23 @@ impl Ui<'_> {
         } else if s.busy {
             self.button(
                 Rect(350, y + 14, 98, 40),
-                self.t("Cancel", "لغو"),
+                self.t("Cancel", "لغو", "إلغاء"),
                 Action::Cancel,
                 false,
             );
         } else if home {
             let r = Rect(292, y + 12, 156, 44);
-            self.button(r, self.t("Add account", "افزودن حساب"), Action::Add, true);
+            self.button(
+                r,
+                self.t("Add account", "افزودن حساب", "إضافة حساب"),
+                Action::Add,
+                true,
+            );
             self.icon(Rect(300, y + 14, 28, 40), Icon::Plus, self.p.on_mint);
         } else if s.page == Page::Settings {
             self.button(
                 Rect(310, y + 12, 138, 44),
-                self.t("Quit Orbit", "خروج از اوربیت"),
+                self.t("Quit Orbit", "خروج از اوربیت", "إغلاق Orbit"),
                 Action::Quit,
                 false,
             );
@@ -529,10 +539,15 @@ impl Ui<'_> {
                 );
             }
             let n = self.s.cards.iter().filter(|c| c.provider == p).count();
-            let label = if n > 0 {
-                format!("{}   {n}", p.name())
+            let provider = if p == Provider::Codex {
+                "Codex (ChatGPT)"
             } else {
-                p.name().into()
+                p.name()
+            };
+            let label = if n > 0 {
+                format!("{provider}   {n}")
+            } else {
+                provider.into()
             };
             self.center(
                 rect,
@@ -567,7 +582,11 @@ impl Ui<'_> {
                 .rect(r, 12, if hot { self.p.raised } else { self.p.surface });
             self.label(
                 Rect(34, y, 370, 48),
-                self.t("Save the current sign-in", "حساب فعلی را ذخیره کنید"),
+                self.t(
+                    "Save the current sign-in",
+                    "حساب فعلی را ذخیره کنید",
+                    "احفظ الحساب الحالي",
+                ),
                 Strong,
                 15,
                 self.p.mint,
@@ -578,9 +597,9 @@ impl Ui<'_> {
         self.label(
             Rect(22, top, 246, 42),
             if active.is_some() {
-                self.t("Other accounts", "حساب‌های دیگر")
+                self.t("Other accounts", "حساب‌های دیگر", "حسابات أخرى")
             } else {
-                self.t("Saved accounts", "حساب‌های ذخیره‌شده")
+                self.t("Saved accounts", "حساب‌های ذخیره‌شده", "الحسابات المحفوظة")
             },
             Strong,
             16,
@@ -588,14 +607,14 @@ impl Ui<'_> {
         );
         self.center(
             Rect(262, top, 84, 42),
-            self.t("5 hours", "۵ ساعته"),
+            self.t("5 hours", "۵ ساعته", "٥ ساعات"),
             Strong,
             13,
             self.p.mint,
         );
         self.center(
             Rect(350, top, 86, 42),
-            self.t("7 days", "هفتگی"),
+            self.t("7 days", "هفتگی", "٧ أيام"),
             Strong,
             13,
             self.p.violet,
@@ -606,6 +625,7 @@ impl Ui<'_> {
                 self.t(
                     "Add a second account to switch here.",
                     "برای جابه‌جایی یک حساب دیگر اضافه کنید.",
+                    "أضف حسابًا آخر للتبديل بين الحسابات.",
                 ),
                 Body,
                 14,
@@ -671,7 +691,7 @@ impl Ui<'_> {
     }
     fn name(&self, card: &Card) -> String {
         if self.s.prefs.mask {
-            format!("{} {:02}", self.t("Profile", "حساب"), card.id)
+            format!("{} {:02}", self.t("Profile", "حساب", "حساب"), card.id)
         } else if card.title() == card.identity.email && !card.identity.email.is_empty() {
             let local = card.identity.email.split('@').next().unwrap_or_default();
             local
@@ -740,8 +760,8 @@ impl Ui<'_> {
     fn clock(&self, w: Option<Window>) -> String {
         match w.and_then(|w| w.reset) {
             None => "—".into(),
-            Some(t) if t <= self.at => self.t("Due", "سررسید").into(),
-            Some(t) => countdown(t, self.at),
+            Some(t) if t <= self.at => self.t("Due", "سررسید", "حان الموعد").into(),
+            Some(t) => countdown(t, self.at, self.s.prefs.locale),
         }
     }
     fn hero(&mut self, card: &Card, y: i32, clickable: bool) {
@@ -772,7 +792,7 @@ impl Ui<'_> {
                 .rect(self.r(Rect(364, y + 13, 68, 26)), 13, self.p.accent_bg);
             self.center(
                 Rect(364, y + 13, 68, 26),
-                self.t("Active", "فعال"),
+                self.t("Active", "فعال", "نشط"),
                 Strong,
                 13,
                 self.p.mint,
@@ -787,16 +807,16 @@ impl Ui<'_> {
             let x = 34 + (i as i32) * 207;
             self.ring(Rect(x, y + 88, 78, 78), w, i, true);
             let label = if i == 0 {
-                self.t("5 hours", "۵ ساعته")
+                self.t("5 hours", "۵ ساعته", "٥ ساعات")
             } else {
-                self.t("7 days", "هفتگی")
+                self.t("7 days", "هفتگی", "٧ أيام")
             };
             let fg = self.color(w, i);
             self.label(Rect(x + 84, y + 89, 112, 23), label, Strong, 14, fg);
             self.label(
                 Rect(x + 84, y + 113, 118, 28),
                 &self.clock(w),
-                Num,
+                if self.rtl() { Body } else { Num },
                 17,
                 self.p.ink,
             );
@@ -810,19 +830,28 @@ impl Ui<'_> {
             );
         }
         let msg = if let Some(issue) = card.issue {
-            status(Notice::Failed(issue), self.rtl())
+            status(Notice::Failed(issue), self.s.prefs.locale)
         } else if card.usage.allowed == Some(false) {
-            self.t("Usage blocked by provider", "استفاده از حساب محدود شده است")
-                .into()
+            self.t(
+                "Usage blocked by provider",
+                "استفاده از حساب محدود شده است",
+                "قيّد مزوّد الخدمة استخدام هذا الحساب",
+            )
+            .into()
         } else if card.usage.checked == 0 {
-            self.t("Refresh to check usage", "برای دریافت سهمیه، تازه‌سازی کنید")
-                .into()
+            self.t(
+                "Refresh to check usage",
+                "برای دریافت سهمیه، تازه‌سازی کنید",
+                "حدّث البيانات لعرض الاستخدام",
+            )
+            .into()
         } else if let Some(group) = card.usage.groups.get(group).filter(|g| !g.name.is_empty()) {
             group.name.clone()
         } else {
             self.t(
                 "Remaining quota  ·  Time to reset",
                 "سهمیهٔ باقی‌مانده  •  زمان تا بازنشانی",
+                "الحصة المتبقية  ·  الوقت حتى التجديد",
             )
             .into()
         };
@@ -868,16 +897,16 @@ impl Ui<'_> {
         let fg = if hot { self.p.on_mint } else { self.p.mint };
         self.center(
             Rect(34, y + 53, 94, 30),
-            self.t("Switch", "تعویض"),
+            self.t("Switch", "تعویض", "تبديل"),
             Strong,
             14,
             fg,
         );
         self.icon(Rect(122, y + 54, 32, 28), Icon::Arrow, fg);
         let label = if card.issue.is_some() && card.usage.checked == 0 {
-            self.t("Offline", "آفلاین").to_string()
+            self.t("Offline", "آفلاین", "غير متصل").to_string()
         } else if card.issue.is_some() {
-            self.t("Stale", "قدیمی").to_string()
+            self.t("Stale", "قدیمی", "بيانات قديمة").to_string()
         } else {
             card.plan().to_uppercase()
         };
@@ -898,7 +927,7 @@ impl Ui<'_> {
             self.center(
                 Rect(x - 2, y + 56, 92, 23),
                 &self.clock(w),
-                Num,
+                if self.rtl() { Body } else { Num },
                 13,
                 self.p.sub,
             );
@@ -915,7 +944,7 @@ impl Ui<'_> {
         self.icon(Rect(x - 20, top + 42, 40, 40), Icon::Plus, self.p.ink);
         self.center(
             Rect(16, top + 128, 436, 34),
-            self.t("Your first account", "اولین حساب شما"),
+            self.t("Your first account", "اولین حساب شما", "حسابك الأول"),
             Strong,
             22,
             self.p.ink,
@@ -925,6 +954,7 @@ impl Ui<'_> {
             self.t(
                 "See your quota and the exact time it resets.",
                 "سهمیه و زمان دقیق بازنشانی را اینجا ببینید.",
+                "تابع حصتك المتبقية وموعد تجديدها بدقة.",
             ),
             Body,
             15,
@@ -932,13 +962,21 @@ impl Ui<'_> {
         );
         self.button(
             Rect(64, top + 212, 340, 46),
-            self.t("Save current sign-in", "ذخیرهٔ حساب فعلی"),
+            self.t(
+                "Save current sign-in",
+                "ذخیرهٔ حساب فعلی",
+                "حفظ الحساب الحالي",
+            ),
             Action::Current,
             false,
         );
         self.button(
             Rect(64, top + 268, 340, 46),
-            self.t("Sign in with browser", "ورود با مرورگر"),
+            self.t(
+                "Sign in with browser",
+                "ورود با مرورگر",
+                "تسجيل الدخول عبر المتصفح",
+            ),
             Action::Login,
             false,
         );
@@ -947,7 +985,11 @@ impl Ui<'_> {
             let hover = self.hit(b, Action::TryDemo);
             self.center(
                 b,
-                self.t("Explore with sample accounts", "مشاهده با حساب‌های نمونه"),
+                self.t(
+                    "Explore with sample accounts",
+                    "مشاهده با حساب‌های نمونه",
+                    "استكشاف التطبيق بحسابات تجريبية",
+                ),
                 Strong,
                 14,
                 if hover { self.p.mint } else { self.p.dim },

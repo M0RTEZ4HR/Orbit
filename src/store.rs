@@ -591,14 +591,34 @@ mod tests {
         assert!(Vault::open(paths).unwrap().data.entries[0].raw == rotated);
     }
     #[test]
+    fn legacy_language_migrates_without_changing_settings() {
+        for (fa, locale) in [(false, Locale::En), (true, Locale::Fa)] {
+            let old = serde_json::json!({"fa":fa,"theme":3,"mask":true,"short":false});
+            let prefs: Prefs = serde_json::from_value(old).unwrap();
+            assert_eq!(
+                prefs,
+                Prefs {
+                    locale,
+                    theme: 3,
+                    mask: true,
+                    short: false,
+                    ..Default::default()
+                }
+            );
+            let saved = serde_json::to_value(prefs).unwrap();
+            assert!(saved.get("fa").is_none());
+            assert_eq!(serde_json::from_value::<Prefs>(saved).unwrap(), prefs);
+        }
+    }
+    #[test]
     fn default_language_and_theme_persist() {
         let dir = os::Scratch::new(&env::temp_dir()).unwrap();
         let paths = Locations::isolated(&dir.0);
         let mut db = Vault::open(paths.clone()).unwrap();
-        assert!(!db.prefs().fa);
+        assert_eq!(db.prefs().locale, Locale::En);
         for theme in 0..4 {
             let prefs = Prefs {
-                fa: theme % 2 == 1,
+                locale: Locale::ALL[theme as usize % 3],
                 theme,
                 mask: true,
                 ..Default::default()

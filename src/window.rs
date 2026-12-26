@@ -253,14 +253,18 @@ impl App {
         let px = |n: i32| (n as f32 * self.scale).round() as i32;
         unsafe {
             self.edit = CreateWindowExW(
-                0,
+                if self.state.prefs.locale.rtl() {
+                    WS_EX_RTLREADING
+                } else {
+                    0
+                },
                 wide("EDIT").as_ptr(),
                 value.as_ptr(),
                 WS_CHILD
                     | WS_VISIBLE
                     | WS_TABSTOP
                     | ES_AUTOHSCROLL as u32
-                    | if self.state.prefs.fa {
+                    | if self.state.prefs.locale.rtl() {
                         ES_RIGHT as u32
                     } else {
                         0
@@ -465,10 +469,10 @@ impl App {
                     s.start = !s.start
                 }
             }
-            Language | Theme(_) | Mask | Poll | Threshold | Tray => {
+            Language(_) | Theme(_) | Mask | Poll | Threshold | Tray => {
                 let mut prefs = s.prefs;
                 match a {
-                    Language => prefs.fa = !prefs.fa,
+                    Language(locale) => prefs.locale = locale,
                     Theme(n) => prefs.theme = n,
                     Mask => prefs.mask = !prefs.mask,
                     Poll => prefs.poll = !prefs.poll,

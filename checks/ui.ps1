@@ -152,7 +152,16 @@ try{
  Invoke-OrbitClick 385 497
  if(![OrbitUi]::IsWindowVisible($button)){throw 'Could not turn on floating button'}
  Invoke-OrbitClick 389 130
- Invoke-OrbitClick 210 211
+ Invoke-OrbitClick 390 211
+ Get-OrbitCapture 'live-settings-ar'
+ Invoke-OrbitClick 175 211
+ Get-OrbitCapture 'live-settings-fa'
+ Invoke-OrbitClick 273 211
+ Get-OrbitCapture 'live-settings-en'
+ $views = foreach($lang in 'ar','fa','en'){(Get-FileHash -LiteralPath (Join-Path $OutDir "live-settings-$lang.png")).Hash}
+ if(@($views | Sort-Object -Unique).Count -ne 3){throw 'Language selection failed'}
+ Write-Output 'Language selection passed for Arabic, Persian and English.'
+ Invoke-OrbitClick 390 211
  Invoke-OrbitClick 434 30
  Get-OrbitCapture 'live-theme'
  [void][OrbitUi]::PostMessage($win,16,0,0)
