@@ -71,6 +71,7 @@ pub struct Canvas {
     g: *mut GpGraphics,
     pub width: i32,
     pub height: i32,
+    stroke_unit: Unit,
     fonts: RefCell<HashMap<(Face, i32), *mut GpFont>>,
 }
 impl Drop for Canvas {
@@ -106,6 +107,7 @@ impl Canvas {
             g,
             width: w,
             height: h,
+            stroke_unit: UnitPixel,
             fonts: RefCell::default(),
         })
     }
@@ -115,6 +117,94 @@ impl Canvas {
         let ok =
             unsafe { GdipSaveImageToFile(self.image.cast(), wide(path).as_ptr(), &png, null()) };
         if ok == 0 { Ok(()) } else { Err(Error::Storage) }
+    }
+    /// Resolve subpixels in premultiplied BGRA so transparent edges never pick up a matte.
+    pub fn resolve(&self, side: usize) -> Result<Vec<[u8; 4]>> {
+        const PARGB: i32 = 0x000e200b;
+        let width = self.width as usize;
+        if self.width != self.height
+            || side == 0
+            || !width.is_multiple_of(side)
+            || !(1..=8).contains(&(width / side))
+        {
+            return Err(Error::Invalid);
+        }
+        let k = width / side;
+        let mut pixels = vec![[0u8; 4]; side * side];
+        let mut lock = BitmapData::default();
+        unsafe {
+            GdipFlush(self.g, FlushIntentionSync);
+            if GdipBitmapLockBits(
+                self.image,
+                null(),
+                ImageLockModeRead as u32,
+                PARGB,
+                &mut lock,
+            ) != 0
+            {
+                return Err(Error::Storage);
+            }
+            if lock.Scan0.is_null()
+                || lock.Width as usize != width
+                || lock.Height as usize != width
+                || (lock.Stride.unsigned_abs() as usize) < 4 * width
+            {
+                GdipBitmapUnlockBits(self.image, &mut lock);
+                return Err(Error::Storage);
+            }
+            let count = (k * k) as u16;
+            for (i, pixel) in pixels.iter_mut().enumerate() {
+                let x = (i % side) * k;
+                let y = (i / side) * k;
+                let mut sum = [count / 2; 4];
+                for row in y..y + k {
+                    // Scan0 is the first logical row, even for a negative stride.
+                    let ptr = lock
+                        .Scan0
+                        .cast::<u8>()
+                        .offset(row as isize * lock.Stride as isize)
+                        .add(4 * x);
+                    for sample in std::slice::from_raw_parts(ptr.cast::<[u8; 4]>(), k) {
+                        for ch in 0..4 {
+                            sum[ch] += u16::from(sample[ch]);
+                        }
+                    }
+                }
+                *pixel = sum.map(|v| (v / count) as u8);
+            }
+            if GdipBitmapUnlockBits(self.image, &mut lock) != 0 {
+                return Err(Error::Storage);
+            }
+        }
+        Ok(pixels)
+    }
+    #[cfg(test)]
+    pub fn save_pixels(side: i32, data: &[[u8; 4]], path: &std::path::Path) -> Result<()> {
+        if side <= 0 || data.len() != side as usize * side as usize {
+            return Err(Error::Invalid);
+        }
+        let png = windows_sys::core::GUID::from_u128(0x557cf406_1a04_11d3_9a73_0000f81ef32e);
+        unsafe {
+            let mut image = null_mut();
+            if GdipCreateBitmapFromScan0(
+                side,
+                side,
+                side * 4,
+                0x000e200b,
+                data.as_ptr().cast(),
+                &mut image,
+            ) != 0
+            {
+                return Err(Error::Storage);
+            }
+            let status = GdipSaveImageToFile(image.cast(), wide(path).as_ptr(), &png, null());
+            GdipDisposeImage(image.cast());
+            if status == 0 {
+                Ok(())
+            } else {
+                Err(Error::Storage)
+            }
+        }
     }
     pub fn blit(&self, dc: HDC) {
         unsafe {
@@ -159,7 +249,7 @@ impl Canvas {
     fn pen(&self, c: Ink, t: f32, draw: impl FnOnce(*mut GpPen)) {
         unsafe {
             let mut pen = null_mut();
-            if GdipCreatePen1(c, t, UnitPixel, &mut pen) == 0 {
+            if GdipCreatePen1(c, t, self.stroke_unit, &mut pen) == 0 {
                 GdipSetPenLineCap197819(pen, LineCapRound, LineCapRound, DashCapRound);
                 GdipSetPenLineJoin(pen, LineJoinRound);
                 draw(pen);
@@ -171,6 +261,10 @@ impl Canvas {
         self.pen(c, t, |p| unsafe {
             GdipDrawLineI(self.g, p, x, y, ex, ey);
         });
+    }
+    pub fn logical_strokes(mut self) -> Self {
+        self.stroke_unit = UnitWorld;
+        self
     }
     pub fn dot(&self, x: i32, y: i32, r: i32, c: Ink) {
         self.brush(c, |b| unsafe {

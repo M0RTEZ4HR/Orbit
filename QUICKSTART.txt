@@ -1,4 +1,4 @@
-Orbit 1.2.0 for Windows x64 • M0RTEZ4HR
+Orbit 1.2.1 for Windows x64 • M0RTEZ4HR
 
 Quit any earlier Orbit using its tray icon before opening Orbit.exe.
 Run Orbit.exe --demo to explore fictional profiles without signing in.

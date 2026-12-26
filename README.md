@@ -5,9 +5,9 @@ Developed by <a href="https://github.com/M0RTEZ4HR">M0RTEZ4HR</a> · Based in Ku
 <a href="https://t.me/M0RTEZ4HR">Telegram @M0RTEZ4HR</a> · <a href="#support-orbit">Support Orbit</a></p>
 
 <p align="center">
-  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit-1.2.0-windows-x64.zip"><strong>Download for Windows</strong></a> ·
-  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit.exe">Portable EXE</a> ·
-  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.2.0">Release notes &amp; checksums</a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-windows-x64.zip"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit.exe">Portable EXE</a> ·
+  <a href="https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.2.1">Release notes &amp; checksums</a> ·
   <a href="README.fa.md">راهنمای فارسی</a>
 </p>
 
@@ -29,7 +29,7 @@ Orbit stores your saved profiles, preferences and cached usage data only on your
 
 ## Get started
 
-1. **Open Orbit.** Extract the [Windows ZIP](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit-1.2.0-windows-x64.zip) into your own folder and run `Orbit.exe`. The portable build is unsigned. If upgrading, quit the previous Orbit from the tray first. If you use automatic startup, switch it off in the old version and back on in the new version.
+1. **Open Orbit.** Extract the [Windows ZIP](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-windows-x64.zip) into your own folder and run `Orbit.exe`. The portable build is unsigned. If upgrading, quit the previous Orbit from the tray first. If you use automatic startup, switch it off in the old version and back on in the new version.
 2. **Save your first profile.** Select Codex or Antigravity. Choose **Save current sign-in** if already signed in, or **Sign in with browser**. Browser sign-in and live quota checks need the provider's installed CLI.
 3. **Add another profile.** Select **Add account → Browser sign-in** and complete the provider's sign-in. Give each workspace its own sign-in. Open a card to edit its label or reorder the list.
 4. **Switch accounts.** Save your work, choose **Switch** on the destination card and confirm. On supported Codex installations, **Switch & restart** closes Desktop, checks the local selection and opens Desktop automatically. Check the active card. If Orbit requests a manual reopen, launch Desktop again.
@@ -47,7 +47,7 @@ Orbit stores your saved profiles, preferences and cached usage data only on your
 
 <img src="docs/images/floating.png" width="56" align="left" alt="Orbit floating button with a sample quota of 78 percent">
 
-Drag the circle and release it near the left, right, top or bottom edge of any monitor. Click the circle to open the account panel beside it and see the active plan. The ring shows the remaining percentage for the window chosen in Settings. Orbit remembers the position on this PC.
+Drag the circle and release it near the left, right, top or bottom edge of any monitor. Click the circle to open the account panel beside it and see the active plan. The ring shows the remaining percentage for the window chosen in Settings. Orbit remembers the position on this PC. The button uses per-pixel transparency to keep its edge smooth on light and dark backgrounds.
 
 **Refresh** or **F5** checks the selected service on the home screen or just one profile in its details. The arrows spin during the check. Orbit stays available when Codex closes. Closing the popup leaves the button and tray icon running. Right-click either one to quit or toggle the button. You can also switch it off in **Settings → Floating button**.
 
@@ -80,7 +80,7 @@ Orbit starts in English with **Midnight**. Select the gear to choose **Pearl**, 
 
 The **1.02 MiB** x64 executable draws the interface with native Windows APIs. A separate worker handles provider requests so that the popup can keep updating its countdowns. In a local benchmark, saving eight synthetic profiles together took **6.91 ms** at the median across 21 writes. This measures local storage only. Provider requests and Desktop startup take additional time. See [methods and measurements](docs/engineering.md).
 
-[Download the v1.2.0 source](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit-1.2.0-source.zip). To build, install stable Rust for Windows x64 MSVC, Visual Studio C++ Build Tools and a Windows SDK. Run from the source folder in PowerShell.
+[Download the v1.2.1 source](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-source.zip). To build, install stable Rust for Windows x64 MSVC, Visual Studio C++ Build Tools and a Windows SDK. Run from the source folder in PowerShell.
 
 ```powershell
 .\scripts\verify.ps1

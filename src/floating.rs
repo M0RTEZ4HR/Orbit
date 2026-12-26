@@ -1,10 +1,11 @@
 //! An independent, non-activating launcher. Coordinates are physical pixels.
+mod face;
 use crate::{
-    model::{Error, Result, now},
-    paint::{Canvas, Face, MID, Palette, Rect, logo},
+    model::{Error, Result},
     platform::wide,
     view::State,
 };
+use face::{Faceplate, Frame};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::{
     Foundation::*,
@@ -134,7 +135,7 @@ fn load(demo: bool) -> (Dock, bool) {
 pub struct Button {
     pub hwnd: HWND,
     pub dock: Dock,
-    canvas: Canvas,
+    frame: Frame,
     drag: Option<(i32, i32)>,
     moved: bool,
     demo: bool,
@@ -142,7 +143,7 @@ pub struct Button {
 impl Button {
     pub fn create(proc: WNDPROC, state: &mut State) -> Result<Self> {
         let (dock, enabled) = load(state.demo);
-        let canvas = Canvas::new(dock.size, dock.size, dock.size as f32 / SIZE as f32)?;
+        let frame = Frame::new(dock.size)?;
         unsafe {
             let instance = GetModuleHandleW(null());
             let name = wide(if state.demo {
@@ -161,7 +162,7 @@ impl Button {
                 return Err(Error::Storage);
             }
             let hwnd = CreateWindowExW(
-                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED,
                 name.as_ptr(),
                 wide("Orbit").as_ptr(),
                 WS_POPUP,
@@ -180,23 +181,16 @@ impl Button {
             let button = Self {
                 hwnd,
                 dock,
-                canvas,
+                frame,
                 drag: None,
                 moved: false,
                 demo: state.demo,
             };
             state.floating = enabled;
-            button.round();
+            button
+                .frame
+                .show(hwnd, Faceplate::from_state(state, false))?;
             Ok(button)
-        }
-    }
-    fn round(&self) {
-        unsafe {
-            let n = self.dock.size;
-            let r = CreateEllipticRgn(0, 0, n + 1, n + 1);
-            if SetWindowRgn(self.hwnd, r, 1) == 0 {
-                DeleteObject(r);
-            }
         }
     }
     fn save(&self, enabled: bool) {
@@ -239,13 +233,11 @@ impl Button {
     }
     fn place(&mut self, x: i32, y: i32, snap: bool) {
         let next = Area::near(x, y).position(x, y, snap);
-        let resize = next.size != self.dock.size;
-        if resize {
-            let Ok(canvas) = Canvas::new(next.size, next.size, next.size as f32 / SIZE as f32)
-            else {
+        if next.size != self.dock.size {
+            let Ok(frame) = Frame::new(next.size) else {
                 return;
             };
-            self.canvas = canvas;
+            self.frame = frame;
         }
         self.dock = next;
         unsafe {
@@ -259,9 +251,6 @@ impl Button {
                 SWP_NOACTIVATE,
             );
         }
-        if resize {
-            self.round();
-        }
         self.invalidate()
     }
     pub fn redock(&mut self) {
@@ -273,45 +262,10 @@ impl Button {
             InvalidateRect(self.hwnd, null(), 0);
         }
     }
-    fn paint(&self, s: &State, dc: HDC) {
-        let c = &self.canvas;
-        let p = Palette::choose(s.prefs.theme);
-        c.clear(p.base);
-        c.dot(
-            28,
-            28,
-            27,
-            if self.drag.is_some() {
-                p.raised
-            } else {
-                p.surface
-            },
-        );
-        c.arc(28, 28, 24, 0., 360., 3., p.track);
-        if let Some((_, n)) = s.indicator(now()) {
-            let color = if n <= s.prefs.low && s.prefs.low > 0 {
-                p.warm
-            } else {
-                p.mint
-            };
-            if n > 0 {
-                c.arc(28, 28, 24, -90., 3.6 * n as f32, 3., color)
-            }
-            c.text(
-                Rect(3, 4, 50, 47),
-                &format!("{n}%"),
-                Face::Strong,
-                if n == 100 { 15 } else { 18 },
-                p.ink,
-                MID,
-            );
-        } else {
-            logo(c, 28, 28, p)
-        }
-        if s.refreshing() {
-            c.arc(28, 28, 20, s.spin as f32, 85., 2., p.violet)
-        }
-        c.blit(dc)
+    fn paint(&self, s: &State) {
+        let _ = self
+            .frame
+            .show(self.hwnd, Faceplate::from_state(s, self.drag.is_some()));
     }
     // Captured mouse coordinates are relative to the moving button, including negative offsets.
     fn motion(&mut self, x: i32, y: i32) {
@@ -328,11 +282,11 @@ impl Button {
         let (x, y) = (l as i16 as i32, (l >> 16) as i16 as i32);
         unsafe {
             match msg {
-                WM_PRINTCLIENT => self.paint(s, w as HDC),
+                WM_PRINTCLIENT => self.frame.print(w as HDC),
                 WM_PAINT => {
                     let mut ps = PAINTSTRUCT::default();
-                    let dc = BeginPaint(self.hwnd, &mut ps);
-                    self.paint(s, dc);
+                    BeginPaint(self.hwnd, &mut ps);
+                    self.paint(s);
                     EndPaint(self.hwnd, &ps);
                 }
                 WM_LBUTTONDOWN => {

@@ -12,6 +12,10 @@ A separate topmost Win32 tool window draws a quota ring without taking focus. Th
 
 The geometry test compares three drag behaviors on a grid of points. Fixed edge centers lose the desired position along the edge. Snapping continuously preserves that coordinate but increases the distance between the pointer and button during a drag. Snapping on release gives the same minimum final distance with zero tracking error inside the tested area. The UI test also moves the real demo button to each edge, opens the panel, and verifies its bounds.
 
+Orbit 1.2.1 replaces the binary window region with a layered window. The renderer draws at four times the output width and height, then averages premultiplied color and alpha before compositing. The cached frame updates when the displayed value, theme, threshold, press state, refresh animation or pixel size changes.
+
+An eight-sample comparison on Windows x64 measured the sum of absolute BGRA channel differences from an 8× reference at 56 px. Rendering at 1× scored 1,023,777, at 2× scored 486,464 and at 4× scored 196,202. Lower is closer to the reference. These are raster differences on one machine, not a measurement of perceived quality. To reproduce, set `ORBIT_PREVIEWS` to a temporary folder and run `cargo test --locked compare_button_samples -- --ignored --nocapture`. The regular tests cover alpha and line thickness at 100%, 125%, 150% and 200% in all four themes. The Windows UI check verifies that switching demo profiles changes the visible ring.
+
 ## Measured storage comparison
 
 A local Windows x64 run with Rust 1.101.0 used 21 full-batch writes for each combination, 4096 synthetic bytes per profile. Each method encrypts with current-user DPAPI. Independent files and the snapshot use flushed replacements. The append journal encrypts each entry and flushes once per batch. Timings are microseconds in the default test build, reported as median / 95th percentile. Run `cargo test --locked compare_layouts -- --ignored --nocapture` on the intended machine to repeat.

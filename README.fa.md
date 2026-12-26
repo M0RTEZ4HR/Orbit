@@ -4,7 +4,7 @@
 
 توسعه‌دهندهٔ نسخهٔ Rust [M0RTEZ4HR](https://github.com/M0RTEZ4HR) است. اوربیت برای ویندوز ۱۰ و ۱۱ نسخهٔ ۶۴ بیتی ساخته شده و با زبان انگلیسی و تم Midnight باز می‌شود.
 
-[دانلود بستهٔ ویندوز](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit-1.2.0-windows-x64.zip) · [دانلود مستقیم EXE](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit.exe) · [کد منبع](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.0/Orbit-1.2.0-source.zip) · [توضیحات نسخه و بررسی صحت دانلود](https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.2.0) · [English](README.md)
+[دانلود بستهٔ ویندوز](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-windows-x64.zip) · [دانلود مستقیم EXE](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit.exe) · [کد منبع](https://github.com/M0RTEZ4HR/Orbit/releases/download/v1.2.1/Orbit-1.2.1-source.zip) · [توضیحات نسخه و بررسی صحت دانلود](https://github.com/M0RTEZ4HR/Orbit/releases/tag/v1.2.1) · [English](README.md)
 
 <p align="center">
   <img src="docs/images/orbit-fa.png" width="365" alt="حساب فعال و میزان سهمیهٔ حساب‌های نمونه">
@@ -37,7 +37,7 @@
 
 <img src="docs/images/floating.png" width="56" alt="دکمهٔ شناور با درصد نمونه">
 
-دایره را بکشید و نزدیک یکی از چهار لبهٔ نمایشگر رها کنید. اوربیت جای دکمه را به خاطر می‌سپارد. با کلیک روی آن، پنل حساب‌ها و طرح فعال باز می‌شود. برای پنهان کردن دکمه از تنظیمات یا منوی راست‌کلیک استفاده کنید. با بسته شدن کدکس، اوربیت در دسترس می‌ماند.
+دایره را بکشید و نزدیک یکی از چهار لبهٔ نمایشگر رها کنید. اوربیت جای دکمه را به خاطر می‌سپارد. شفافیت تدریجی دور دایره، لبهٔ دکمه را روی زمینه‌های روشن و تیره نرم‌تر می‌کند. با کلیک روی آن، پنل حساب‌ها و طرح فعال باز می‌شود. برای پنهان کردن دکمه از تنظیمات یا منوی راست‌کلیک استفاده کنید. با بسته شدن کدکس، اوربیت در دسترس می‌ماند.
 
 با دکمهٔ تازه‌سازی یا کلید **F5** در صفحهٔ اصلی، فقط سرویس انتخاب‌شده بررسی می‌شود. در جزئیات، فقط همان حساب تازه می‌شود. چرخش فلش‌ها نشان می‌دهد بررسی ادامه دارد.
 

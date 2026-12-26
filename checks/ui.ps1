@@ -137,6 +137,14 @@ try{
  Get-OrbitCapture 'live-confirm'
  Invoke-OrbitClick 310 491
  Get-OrbitCapture 'live-switch'
+ $win=$button
+ $bounds=New-Object OrbitUi+Box
+ [void][OrbitUi]::GetClientRect($win,[ref]$bounds)
+ Get-OrbitCapture 'live-button-switched'
+ $win=$main
+ $bounds=$boundsMain
+ if((Get-FileHash -LiteralPath (Join-Path $OutDir 'live-button.png')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $OutDir 'live-button-switched.png')).Hash){throw 'Stale quota ring after demo switch'}
+ Write-Output 'Floating quota updated after demo switch.'
  Invoke-OrbitClick 385 34
  Get-OrbitCapture 'live-settings'
  Invoke-OrbitClick 385 497
