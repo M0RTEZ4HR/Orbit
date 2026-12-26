@@ -12,12 +12,19 @@ Developed by <a href="https://github.com/M0RTEZ4HR">M0RTEZ4HR</a></p>
 
 Check which profile is active, how much quota is left and when it resets. Choose a saved account and Orbit can reopen Codex Desktop with that profile. Everything fits in a single popup next to the clock.
 
+## First launch and privacy
+
+**Orbit ships with no saved accounts.** The first screenshot shows the downloaded app on its first launch with no local profiles. All accounts, email addresses and quota figures in the other screenshots are fictional.
+
 <p align="center">
-  <img src="docs/images/orbit-en.png" width="365" alt="Four demo profiles with five-hour and weekly quota rings">
-  <img src="docs/images/detail-en.png" width="365" alt="Local reset times, last refresh, last switch and plan details">
+  <img src="docs/images/first-launch.png" width="250" alt="First launch of Orbit with an empty account list and the Your first account prompt">
+  <img src="docs/images/orbit-en.png" width="250" alt="Demo dashboard with four fictional profiles and sample quotas">
+  <img src="docs/images/detail-en.png" width="250" alt="Sample profile with fictional reset times and plan details">
 </p>
 
-All screenshots use fictional profiles. A fresh installation includes no saved accounts. **Try it without signing in** with `Orbit.exe --demo`. Switching in demo mode only changes the preview.
+Orbit stores your saved profiles, preferences and cached usage data only on your PC, encrypted for your Windows user account. Orbit does not sync this data to the cloud or send it to the developer. Sign-in and quota checks use the installed CLI to contact your provider directly.
+
+**Try it without signing in.** Run `Orbit.exe --demo` to explore sample profiles. Switching in demo mode only changes the preview.
 
 ## Get started
 
@@ -31,9 +38,8 @@ All screenshots use fictional profiles. A fresh installation includes no saved a
 > After confirmation, Orbit may force Codex Desktop to exit if it is still running after four seconds. Finish active tasks first. CLI sessions already in progress can retain their earlier login. Start a new session after switching. Antigravity switches independently.
 
 <p align="center">
-  <img src="docs/images/empty.png" width="245" alt="First launch without profiles">
-  <img src="docs/images/add-en.png" width="245" alt="Ways to add a profile">
-  <img src="docs/images/switch.png" width="245" alt="Confirm the destination and save your work before restarting">
+  <img src="docs/images/add-en.png" width="310" alt="Ways to add a profile">
+  <img src="docs/images/switch.png" width="310" alt="Confirm the destination and save your work before restarting">
 </p>
 
 ## Make it yours
