@@ -1,12 +1,13 @@
 //! UI thread. All I/O except the explicit startup toggle runs in the vault worker.
 use crate::{
+    automation::{Field, Op},
     engine::{Notice, Report, Scope, Task, Worker},
     floating::{Area, Button, Dock, Event},
     model::*,
     paint::*,
     platform::wide,
     tray::{self, TRAY, Tray},
-    view::{Action, HEIGHT, Page, State, WIDTH},
+    view::{Action, HEIGHT, Page, State, Tab, WIDTH},
 };
 use std::{
     cell::RefCell,
@@ -59,7 +60,7 @@ impl App {
         self.state.busy = self.worker.as_ref().is_some_and(|w| w.send(task.clone()));
         self.state.status = if !self.state.busy {
             Notice::Failed(Error::Busy)
-        } else if matches!(task, Task::Refresh(_)) {
+        } else if matches!(task, Task::Refresh(_) | Task::Auto(_)) {
             Notice::Refreshing
         } else if matches!(task, Task::Login(_)) {
             Notice::Browser
@@ -125,16 +126,41 @@ impl App {
     fn report(&mut self, r: Report) {
         let s = &mut self.state;
         s.cards = r.cards;
+        s.control.quota = s
+            .cards
+            .iter()
+            .find(|c| c.active && c.provider == Provider::Codex && c.issue.is_none())
+            .map(|c| {
+                c.windows(0).map(|w| {
+                    w.filter(|v| v.reset.is_some_and(|t| t > now()))
+                        .map(|v| v.left)
+                })
+            })
+            .unwrap_or_default();
         s.prefs = r.prefs;
+        s.control.language(s.prefs.locale);
         s.status = r.status;
         s.busy = !r.done;
         let mut refresh = None;
         if r.done {
             self.recent = Instant::now();
             let completed = self.pending.take();
+            if matches!(completed, Some(Task::Auto(_))) && !self.quitting {
+                if s.status == Notice::Switched
+                    && r.selected
+                        .is_some_and(|id| s.get(id).is_some_and(|c| c.active))
+                {
+                    if let Err(e) = s.control.after_switch() {
+                        s.status = Notice::Failed(e)
+                    }
+                } else if matches!(s.status, Notice::Reopen | Notice::Failed(_)) {
+                    s.control.next_check = now() + 180;
+                }
+            }
             if !matches!(s.status, Notice::Failed(_)) {
                 match completed {
                     Some(Task::Switch(id)) => {
+                        s.control.invalidate();
                         if let Some(c) = s.get(id) {
                             s.provider = c.provider;
                         }
@@ -179,10 +205,57 @@ impl App {
             self.repaint();
         }
         let time = now();
+        // Drain callbacks on the UI timer. Do not wait for the one-second display tick.
+        let locked = self.state.busy
+            || !self.edit.is_null()
+            || matches!(
+                self.state.page,
+                Page::Switch(_) | Page::Remove(_) | Page::Choices(_)
+            );
+        let prior = self.state.control.revision;
+        let watching = unsafe { IsWindowVisible(self.hwnd) } != 0
+            && matches!(
+                self.state.page,
+                Page::Control(Tab::Project) | Page::Choices(_)
+            );
+        if !self.state.busy {
+            self.state.control.sync_if_due(watching)
+        }
+        if let Some(e) = self.state.control.poll(locked) {
+            self.state.status = Notice::Failed(e)
+        }
+        if prior != self.state.control.revision && watching {
+            self.state.pressed = None;
+            self.state.focus = None;
+            self.state.over = None;
+            self.state.hits.clear();
+        }
+        if std::mem::take(&mut self.state.control.remote_cancel)
+            && matches!(self.pending, Some(Task::Auto(_)))
+            && let Some(w) = &self.worker
+        {
+            w.cancel()
+        }
         if time == self.last {
             return;
         }
         self.last = time;
+        if !locked
+            && !self.state.demo
+            && self.state.control.plan.enabled()
+            && !self.state.control.busy()
+            && !self.state.control.settings_busy()
+            && time >= self.state.control.next_check
+            && self
+                .state
+                .cards
+                .iter()
+                .any(|c| c.active && c.provider == Provider::Codex)
+            && matches!(self.state.page, Page::Home | Page::Control(_))
+        {
+            self.state.control.next_check = time + 120;
+            self.post(Task::Auto(self.state.control.plan.mode));
+        }
         let value = self.state.indicator(time);
         if value != self.last_indicator
             || (!self.tray.registered() && Instant::now() >= self.next_retry)
@@ -230,12 +303,12 @@ impl App {
         }
     }
     fn edit_done(&mut self) -> String {
-        let mut buf = [0u16; 128];
+        let mut buf = [0u16; 1025];
         unsafe {
             if self.edit.is_null() {
                 return String::new();
             }
-            let n = GetWindowTextW(self.edit, buf.as_mut_ptr(), 128);
+            let n = GetWindowTextW(self.edit, buf.as_mut_ptr(), buf.len() as i32);
             DestroyWindow(self.edit);
             self.edit = null_mut();
             DeleteObject(self.font);
@@ -250,25 +323,23 @@ impl App {
         };
         let value = wide(&card.note);
         self.state.go(Page::Note(id));
+        self.make_edit(value, 48, false);
+    }
+    fn make_edit(&mut self, value: Vec<u16>, limit: usize, secret: bool) {
+        let rtl = self.state.prefs.locale.rtl()
+            && !matches!(self.state.page, Page::Input(Field::Owner | Field::Token));
         let px = |n: i32| (n as f32 * self.scale).round() as i32;
         unsafe {
             self.edit = CreateWindowExW(
-                if self.state.prefs.locale.rtl() {
-                    WS_EX_RTLREADING
-                } else {
-                    0
-                },
+                if rtl { WS_EX_RTLREADING } else { 0 },
                 wide("EDIT").as_ptr(),
                 value.as_ptr(),
                 WS_CHILD
                     | WS_VISIBLE
                     | WS_TABSTOP
                     | ES_AUTOHSCROLL as u32
-                    | if self.state.prefs.locale.rtl() {
-                        ES_RIGHT as u32
-                    } else {
-                        0
-                    },
+                    | if secret { ES_PASSWORD as u32 } else { 0 }
+                    | if rtl { ES_RIGHT as u32 } else { 0 },
                 px(30),
                 px(364),
                 px(408),
@@ -295,12 +366,13 @@ impl App {
                 wide("Segoe UI").as_ptr(),
             );
             SendMessageW(self.edit, WM_SETFONT, self.font as usize, 1);
-            SendMessageW(self.edit, EM_SETLIMITTEXT, 48, 0);
+            SendMessageW(self.edit, EM_SETLIMITTEXT, limit, 0);
             SendMessageW(self.edit, EM_SETSEL, 0, -1);
             SetFocus(self.edit);
         }
     }
     fn quit(&mut self) {
+        self.state.control.stop();
         if self.state.busy {
             self.quitting = true;
             if let Some(w) = &self.worker {
@@ -379,6 +451,11 @@ impl App {
             Hide => self.hide(),
             Quit => self.quit(),
             Back => match s.page {
+                Page::Choices(_) => s.go(Page::Control(Tab::Project)),
+                Page::Input(f) => {
+                    self.edit_done();
+                    self.state.go(Page::Control(f.tab()));
+                }
                 Page::Home => self.hide(),
                 Page::Note(id) => {
                     self.edit_done();
@@ -396,6 +473,59 @@ impl App {
                 self.edit_done();
                 self.state.go(Page::Settings)
             }
+            Controls(t) => {
+                s.go(Page::Control(t));
+                if t == Tab::Project && !s.busy {
+                    s.control.sync_if_due(true)
+                }
+            }
+            ActiveFilter(active) => {
+                s.active_filter = active;
+                s.go(Page::Choices(crate::automation::List::Threads));
+            }
+            Choose(l) => {
+                s.go(Page::Choices(l));
+                s.control.sync_if_due(true)
+            }
+            Input(f) => {
+                if s.demo && f != Field::Prompt {
+                    s.status = Notice::Demo;
+                    return;
+                }
+                let value = match f {
+                    Field::Prompt => s
+                        .control
+                        .plan
+                        .current()
+                        .map(|j| j.prompt.clone())
+                        .unwrap_or_default(),
+                    Field::Owner if s.control.owner != 0 => s.control.owner.to_string(),
+                    _ => String::new(),
+                };
+                s.go(Page::Input(f));
+                self.make_edit(
+                    wide(&value),
+                    if f == Field::Prompt { 1024 } else { 160 },
+                    f == Field::Token,
+                );
+            }
+            Operate(op) => {
+                if op == Op::Stop
+                    && matches!(self.pending, Some(Task::Auto(_)))
+                    && let Some(w) = &self.worker
+                {
+                    w.cancel()
+                }
+                match s.control.apply(op) {
+                    Ok(()) => {
+                        if matches!(op, Op::Choose(..)) {
+                            s.go(Page::Control(Tab::Project))
+                        }
+                        s.status = if s.demo { Notice::Demo } else { Notice::Ready };
+                    }
+                    Err(e) => s.status = Notice::Failed(e),
+                }
+            }
             Add => s.go(Page::Add),
             Provider(prov) => {
                 s.provider = prov;
@@ -407,13 +537,24 @@ impl App {
             Remove(id) => s.go(Page::Remove(id)),
             Edit(id) => self.edit_start(id),
             SaveNote => {
-                if let Page::Note(id) = s.page {
+                if let Page::Input(f) = s.page {
+                    let text = self.edit_done();
+                    self.state.go(Page::Control(f.tab()));
+                    self.state.status = match self.state.control.input(f, text) {
+                        Ok(()) => Notice::Saved,
+                        Err(e) => Notice::Failed(e),
+                    };
+                    self.recent = Instant::now();
+                } else if let Page::Note(id) = s.page {
                     let text = self.edit_done();
                     self.state.go(Page::Detail(id));
                     self.post(Task::Note(id, text));
                 }
             }
             Confirm => match s.page {
+                Page::Switch(_) if s.control.busy() || s.control.settings_busy() => {
+                    s.status = Notice::Failed(Error::Busy)
+                }
                 Page::Switch(id) => self.post(Task::Switch(id)),
                 Page::Remove(id) => self.post(Task::Remove(id)),
                 _ => {}
@@ -422,6 +563,10 @@ impl App {
             Refresh => {
                 let which = match s.page {
                     Page::Detail(id) => Scope::One(id),
+                    Page::Control(Tab::Project) | Page::Choices(_) => {
+                        self.action(Action::Operate(Op::Reload));
+                        return;
+                    }
                     Page::Home => Scope::Provider(p),
                     _ => return,
                 };
@@ -766,6 +911,9 @@ pub fn run(demo: bool, hidden: bool) -> Result<()> {
         let mut state = State::new(demo);
         if !demo {
             state.start = tray::startup(None).unwrap_or(false);
+            if let Err(e) = state.control.init() {
+                state.status = Notice::Failed(e)
+            }
         }
         let button = Button::create(Some(button_proc), &mut state).ok();
         if button.is_none() {

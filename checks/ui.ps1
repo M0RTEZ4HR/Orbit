@@ -47,31 +47,34 @@ function Get-OrbitBox([IntPtr]$Handle) {
 }
 function Send-OrbitPointer([int]$Message,[int]$X,[int]$Y){
  $bits=(($Y -band 65535) -shl 16) -bor ($X -band 65535)
- [void][OrbitUi]::SendMessage($button,$Message,0,$bits)
+ $held=if($Message -eq 514){0}else{1}
+ [void][OrbitUi]::SendMessage($button,$Message,$held,$bits)
 }
-function Test-OrbitDock {
+function Test-OrbitPlacement {
  $area=New-Object OrbitUi+Box
  if(![OrbitUi]::SystemParametersInfo(48,0,[ref]$area,0)){throw 'No working area'}
  $cx=($area.L+$area.W) -shr 1
  $cy=($area.T+$area.H) -shr 1
- foreach($side in 'left','top','right','bottom'){
+ foreach($side in 'center','interior','left','top','right','bottom','limit'){
   $box=Get-OrbitBox $button
   $half=($box.W-$box.L) -shr 1
   $x=$cx
   $y=$cy
   switch($side){
+   interior {$x=($area.L+$cx) -shr 1; $y=($area.T+$cy) -shr 1}
    left  {$x=$area.L+$half+15}
    right {$x=$area.W-$half-15}
    top   {$y=$area.T+$half+15}
    bottom{$y=$area.H-$half-15}
+   limit {$x=$area.L+1; $y=$area.T+1}
   }
   Send-OrbitPointer 513 $half $half
   Send-OrbitPointer 512 ($x-$box.L) ($y-$box.T)
   Send-OrbitPointer 514 $half $half
   $box=Get-OrbitBox $button
-  if(($side -eq 'left' -and $box.L -ne $area.L) -or ($side -eq 'right' -and $box.W -ne $area.W) -or
-    ($side -eq 'top' -and $box.T -ne $area.T) -or ($side -eq 'bottom' -and $box.H -ne $area.H)){
-    throw "Failed docking at $side"
+  if($box.L -ne [Math]::Max($area.L,($x-$half)) -or $box.T -ne [Math]::Max($area.T,($y-$half)) -or
+     $box.W -gt $area.W -or $box.H -gt $area.H){
+    throw "Button moved away from its requested position at $side"
   }
   if([OrbitUi]::IsWindowVisible($win)){throw 'Dragging opened the panel'}
   Send-OrbitPointer 513 $half $half
@@ -83,7 +86,7 @@ function Test-OrbitDock {
   [void][OrbitUi]::SendMessage($win,16,0,0)
   if(![OrbitUi]::IsWindowVisible($button)){throw 'Lost launcher on close'}
  }
- Write-Output 'All four edges snapped and reopened inside the working area.'
+ Write-Output 'Free placement at center, interior, four edges and corner passed. Popup stayed in bounds.'
 }
 try{
  for($i=0;$i -lt 50;$i++){
@@ -145,6 +148,32 @@ try{
  $bounds=$boundsMain
  if((Get-FileHash -LiteralPath (Join-Path $OutDir 'live-button.png')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $OutDir 'live-button-switched.png')).Hash){throw 'Stale quota ring after demo switch'}
  Write-Output 'Floating quota updated after demo switch.'
+ Invoke-OrbitClick 252 31
+ Invoke-OrbitClick 199 253
+ Get-OrbitCapture 'live-rotation'
+ Invoke-OrbitClick 231 92
+ Invoke-OrbitClick 252 206
+ Get-OrbitCapture 'live-chats'
+ Invoke-OrbitClick 330 87
+ Get-OrbitCapture 'live-active'
+ Invoke-OrbitClick 130 185
+ Invoke-OrbitClick 130 324
+ Get-OrbitCapture 'live-models'
+ Invoke-OrbitClick 130 221
+ Invoke-OrbitClick 320 324
+ Get-OrbitCapture 'live-efforts'
+ Invoke-OrbitClick 130 586
+ Invoke-OrbitClick 144 505
+ Get-OrbitCapture 'live-project'
+ Invoke-OrbitClick 144 445
+ Get-OrbitCapture 'live-prompt'
+ Invoke-OrbitClick 329 462
+ Invoke-OrbitClick 375 86
+ Get-OrbitCapture 'live-telegram'
+ $pages = foreach($page in 'chats','active','models','efforts','project','prompt','telegram'){(Get-FileHash -LiteralPath (Join-Path $OutDir "live-$page.png")).Hash}
+ if(@($pages | Sort-Object -Unique).Count -ne 7){throw 'Automation screens did not change as expected'}
+ Write-Output 'Demo reached active chats, model, reasoning, continuation and Telegram controls.'
+ Invoke-OrbitClick 34 31
  Invoke-OrbitClick 385 34
  Get-OrbitCapture 'live-settings'
  Invoke-OrbitClick 385 497
@@ -167,7 +196,7 @@ try{
  [void][OrbitUi]::PostMessage($win,16,0,0)
  Start-Sleep -Milliseconds 200
  if([OrbitUi]::IsWindowVisible($win)){throw 'Failed to hide to tray'}
- Test-OrbitDock
+ Test-OrbitPlacement
  $second=Start-Process -FilePath $exe -ArgumentList '--demo' -WindowStyle Hidden -PassThru
  if(!$second.WaitForExit(4000)){throw 'Duplicate demo process'}
  Start-Sleep -Milliseconds 400

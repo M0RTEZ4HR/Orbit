@@ -21,6 +21,7 @@ pub enum Task {
     Current(Provider),
     Import,
     Switch(u64),
+    Auto(crate::rotation::Mode),
     Remove(u64),
     Note(u64, String),
     Reorder(u64, bool),
@@ -136,8 +137,44 @@ impl Engine {
         if self.vault.is_none() {
             self.vault = Some(Vault::open(Locations::system()?)?);
         }
+        let mut expected_source = None;
+        let task = if let Task::Auto(mode) = task {
+            // Never rotate from the cached readings loaded at startup.
+            let before = self
+                .vault
+                .as_ref()
+                .ok_or(Error::Storage)?
+                .active_id(Provider::Codex)?
+                .ok_or(Error::Missing)?;
+            let result = self.perform(Task::Refresh(Scope::Provider(Provider::Codex)));
+            if self.cancel.load(Ordering::Acquire) {
+                return Err(Error::Cancelled);
+            }
+            let mut cards = self.vault.as_ref().ok_or(Error::Storage)?.cards();
+            for c in &mut cards {
+                c.issue = self
+                    .issues
+                    .iter()
+                    .find(|(i, _)| *i == c.id)
+                    .map(|(_, e)| *e);
+            }
+            if result == Err(Error::Cancelled) || (result.is_err() && self.issues.is_empty()) {
+                return result;
+            }
+            let Some((source, id)) = crate::rotation::choose(&cards, mode, now()) else {
+                return result;
+            };
+            if source != before {
+                return Err(Error::Conflict);
+            }
+            expected_source = Some(source);
+            Task::Switch(id)
+        } else {
+            task
+        };
         let db = self.vault.as_mut().ok_or(Error::Storage)?;
         match task {
+            Task::Auto(_) => return Err(Error::Invalid),
             Task::Load => return Ok(Notice::Ready),
             Task::Prefs(prefs) => {
                 db.set_prefs(prefs)?;
@@ -169,7 +206,8 @@ impl Engine {
                     let updates = &self.updates;
                     let cards = db.cards();
                     let prefs = db.prefs();
-                    desktop::Desktop::default().switch(db, id, &self.cancel, |status| {
+                    let desktop = desktop::Desktop::for_switch(expected_source);
+                    desktop.switch(db, id, &self.cancel, |status| {
                         let _ = updates.send(Report {
                             cards: cards.clone(),
                             prefs,
@@ -220,6 +258,40 @@ impl Engine {
             self.issues.retain(|(i, _)| *i != id)
         }
         Ok(Notice::Saved)
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires the isolated quota fixture"]
+fn offline_transport_automatic_switch() {
+    use crate::{credential::fixture, platform::Scratch, rotation::Mode};
+    let cli = std::env::var_os("CODEX_CLI_PATH").unwrap();
+    assert_eq!(
+        std::path::Path::new(&cli).file_name().unwrap(),
+        "orbit-fixture.exe"
+    );
+    let temp = Scratch::new(&std::env::temp_dir()).unwrap();
+    let mut vault = Vault::open(Locations::isolated(&temp.0)).unwrap();
+    let p = Provider::Codex;
+    let empty = vault.register(p, fixture("empty")).unwrap();
+    let next = vault.register(p, fixture("next")).unwrap();
+    let best = vault.register(p, fixture("best")).unwrap();
+    vault.switch(empty).unwrap();
+    let (updates, _) = mpsc::channel();
+    let mut e = Engine {
+        vault: Some(vault),
+        updates,
+        cancel: Arc::default(),
+        issues: vec![],
+        selected: None,
+    };
+    for (mode, want) in [(Mode::Loop, next), (Mode::Best, best)] {
+        assert_eq!(e.perform(Task::Auto(mode)), Ok(Notice::Switched));
+        assert_eq!(e.vault.as_ref().unwrap().active_id(p), Ok(Some(want)));
+        assert_eq!(e.perform(Task::Auto(mode)), Ok(Notice::Refreshed));
+        assert_eq!(e.vault.as_ref().unwrap().active_id(p), Ok(Some(want)));
+        e.vault.as_mut().unwrap().switch(empty).unwrap();
     }
 }
 

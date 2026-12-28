@@ -1,4 +1,4 @@
-Orbit 1.3.0 for Windows x64 • M0RTEZ4HR
+Orbit 1.4.0 for Windows x64 • M0RTEZ4HR
 
 Quit any earlier Orbit using its tray icon before opening Orbit.exe.
 Run Orbit.exe --demo to explore fictional profiles without signing in.
@@ -11,10 +11,33 @@ Run Orbit.exe --demo to explore fictional profiles without signing in.
    Open a new CLI session after switching.
 4. Click a card for exact local times. Press F5 to refresh remaining quota.
 5. Open Settings to choose a theme or select English, فارسی or العربية.
-6. Drag the floating circle to any edge. Click to see your plan and quotas.
+6. Drag the floating circle anywhere in the work area. Click to see quotas.
 7. Close hides the popup. Right-click the circle or tray icon to quit Orbit.
 8. If upgrading, move automatic startup to this copy by turning it off in
    the old version and back on in the new one.
+
+Automation (off by default)
+Open Automation → Switching. Select Most quota left or Round robin.
+Save work first. On a verified empty quota a change can close and reopen
+Codex Desktop. An automatic change stops if Desktop won't close normally.
+Use only accounts and projects you are authorized to use together.
+Automation → Chats shows recent conversations and active chats first.
+Click a chat to link it, then choose a model and reasoning level.
+Codex supplies the levels. Select one to apply it immediately where supported.
+Orbit confirms when Codex saves an idle chat or updates future steps of
+a running turn. Otherwise Orbit saves the choice for its next turn.
+A private Desktop session may only support the next-turn option.
+Persistent is a reasoning level only on models that support it.
+Auto-continue can request a new turn after an automatic account switch
+when the latest turn failed or was interrupted. Link only conversations
+you can share with every eligible account. Stop interrupts Orbit's own
+turn and pauses switching. "Likely active" is an estimate.
+Telegram → enter your numeric user ID and a dedicated bot token locally.
+Enable remote control. In the bot's private chat send /start and use
+the buttons to select a linked chat, model and reasoning level.
+The bot follows the Orbit language. Back returns to the previous screen
+in the same message. Send /start for new buttons after 60 seconds.
+No bot token, project or account is supplied with Orbit.
 
 Codex requires file-backed ChatGPT sign-in. Use the same home for Desktop
 and CLI. Install the provider CLI for browser login and quota updates.
@@ -25,7 +48,19 @@ https://github.com/M0RTEZ4HR/Orbit
 
 راهنمای فارسی
 از بخش تنظیمات و گزینهٔ Language زبان فارسی را انتخاب کنید.
-دکمهٔ شناور را به هر لبه بکشید و با کلیک روی آن پنل حساب‌ها را باز کنید.
+دکمهٔ شناور را به هر جای صفحه بکشید. برای باز کردن پنل روی آن کلیک کنید.
+از «خودکار» روش جابجایی را انتخاب کنید. حالت خودکار ممکن است کدکس را ببندد.
+از «خودکار» وارد «گفتگوها» شوید و گفتگو، مدل و سطح استدلال را انتخاب کنید.
+وضعیت بالای دکمه‌ها را ببینید. در صورت پشتیبانی، کدکس تنظیمات گفتگوی غیرفعال را
+ذخیره می‌کند یا تغییر را برای مراحل بعدی کار جاری می‌پذیرد. در غیر این صورت
+انتخاب برای نوبت بعدی اوربیت ذخیره می‌شود. «احتمالاً فعال» نشانهٔ برآورد وضعیت است.
+فقط گفتگویی را متصل کنید که مجازید با حساب بعدی هم روی آن کار کنید.
+مدل‌های سازگار سطح استدلال «پیوسته» (Persistent) را هم نمایش می‌دهند.
+«ادامهٔ خودکار» پس از جابه‌جایی خودکار حساب، کار قطع‌شده یا ناموفق را با پیام تازه ادامه می‌دهد.
+برای ربات اختصاصی، شناسهٔ عددی کاربر و توکن را فقط در بخش تلگرام وارد کنید.
+کنترل از راه دور را روشن کنید و در گفتگوی خصوصی ربات /start بفرستید.
+گفتگوی متصل، مدل و سطح را با دکمه‌ها انتخاب کنید. زبان ربات با برنامه یکسان است.
+«بازگشت» در همان پیام یک مرحله برمی‌گردد. پس از ۶۰ ثانیه دوباره /start بفرستید. دستور توقف فقط اجرای اوربیت را متوقف می‌کند و جابه‌جایی را به حالت تعلیق درمی‌آورد.
 ورود فعلی را ذخیره کنید و از بخش افزودن حساب، حساب دوم را وارد کنید.
 پیش از تعویض، کارها را ذخیره کنید. ممکن است کدکس پس از چهار ثانیه به اجبار بسته شود.
 پس از تعویض، اوربیت تلاش می‌کند کدکس را با حساب انتخاب‌شده باز کند.
@@ -33,6 +68,16 @@ https://github.com/M0RTEZ4HR/Orbit/blob/main/README.fa.md
 
 دليل البدء السريع
 اختر العربية من قسم اللغة في الإعدادات. الإنجليزية هي اللغة الافتراضية.
+يمكن سحب الزر العائم إلى أي مكان داخل الشاشة. اختر طريقة التبديل من الأتمتة.
+اختر «المحادثات» ضمن «الأتمتة» واربط محادثة يُسمح لك بمشاركتها مع الحسابات المؤهلة.
+اختر النموذج ومستوى الاستدلال وتحقّق من الحالة فوق الأزرار. عند توفّر الدعم
+يحفظ كودكس إعدادات المحادثة الخاملة أو يطبّقها على الخطوات المتبقية للدور الحالي.
+وإلا يحفظ أوربت اختيارك للدور التالي. الإشارة إلى احتمال النشاط تقديرية.
+يظهر مستوى الاستدلال «مستمر» (Persistent) للنماذج التي تدعمه.
+تبدأ المتابعة التلقائية جولة جديدة بعد التبديل إذا كانت الأخيرة متوقفة أو فاشلة.
+أدخل معرّفك الرقمي ورمز البوت المخصّص في قسم تيليجرام وفعّل التحكم عن بُعد.
+أرسل /start في محادثة البوت الخاصة لاختيار المحادثة والنموذج والمستوى بالأزرار.
+يتبع البوت لغة التطبيق. استخدم «رجوع» داخل الرسالة نفسها. أرسل /start مجددًا بعد ٦٠ ثانية.
 لإدارة حسابات ChatGPT التي تستخدمها مع Codex، اختر تبويب Codex (ChatGPT).
 احفظ الحساب الحالي أو سجّل الدخول عبر المتصفح، ثم أضف حسابًا آخر.
 احفظ عملك قبل التبديل. قد يُغلق تطبيق Codex إجباريًا بعد أربع ثوانٍ.

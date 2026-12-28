@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod automation;
 mod cli;
 mod credential;
 mod desktop;
@@ -8,8 +9,11 @@ mod model;
 mod paint;
 mod platform;
 mod quota;
+mod rotation;
+mod sessions;
 mod store;
 mod strings;
+mod telegram;
 mod tray;
 mod view;
 mod window;

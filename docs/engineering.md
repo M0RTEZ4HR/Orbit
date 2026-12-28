@@ -10,7 +10,7 @@ Each CLI read gets a fresh private home. A bounded line reader accepts JSON repl
 
 A separate topmost Win32 tool window draws a quota ring without taking focus. The panel closes only on an explicit hide action. Orbit retries tray registration and keeps the panel accessible if Windows cannot display either launcher. Positioning uses monitor work areas, including negative coordinates and DPI scaling.
 
-The geometry test compares three drag behaviors on a grid of points. Fixed edge centers lose the desired position along the edge. Snapping continuously preserves that coordinate but increases the distance between the pointer and button during a drag. Snapping on release gives the same minimum final distance with zero tracking error inside the tested area. The UI test also moves the real demo button to each edge, opens the panel, and verifies its bounds.
+The 1.4.0 button retains the user-selected center and clamps only out-of-bounds coordinates. The placement tests exercise monitor offsets, resizing, the center, arbitrary interior positions and edges. The popup chooses the side with the most available space.
 
 Orbit 1.2.1 replaces the binary window region with a layered window. The renderer draws at four times the output width and height, then averages premultiplied color and alpha before compositing. The cached frame updates when the displayed value, theme, threshold, press state, refresh animation or pixel size changes.
 

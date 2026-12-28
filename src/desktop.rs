@@ -180,11 +180,19 @@ unsafe extern "system" fn request_exit(hwnd: HWND, context: LPARAM) -> i32 {
 
 #[derive(Default)]
 pub struct Desktop {
+    pub expected_source: Option<u64>,
     #[cfg(test)]
     fixture: Option<PathBuf>,
 }
 
 impl Desktop {
+    pub fn for_switch(expected_source: Option<u64>) -> Self {
+        Self {
+            expected_source,
+            #[cfg(test)]
+            fixture: Some(PathBuf::new()), // Worker tests never target a real Desktop.
+        }
+    }
     fn installed(&self) -> Option<Launch> {
         #[cfg(test)]
         if let Some(path) = &self.fixture {
@@ -312,6 +320,9 @@ impl Desktop {
         if cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
         }
+        if self.expected_source.is_some() && apps.iter().any(Instance::alive) {
+            return Err(Error::Desktop);
+        }
         for app in apps {
             app.force_exit()?
         }
@@ -368,7 +379,7 @@ impl Desktop {
         Err(Error::Desktop)
     }
 
-    /// Only called on an explicit Codex switch. An installation without Desktop stays CLI-only.
+    /// Automatic switches require an unchanged active account and a graceful exit.
     pub fn switch(
         &self,
         db: &mut crate::store::Vault,
@@ -381,6 +392,9 @@ impl Desktop {
             return Err(Error::Mismatch);
         }
         let previous = db.preflight(id)?;
+        if self.expected_source.is_some() && previous != self.expected_source {
+            return Err(Error::Conflict);
+        }
         let apps = self.instances()?;
         let launch = apps
             .first()
@@ -469,7 +483,10 @@ mod tests {
             db.switch(first).unwrap();
             Self {
                 temp,
-                desktop: Desktop { fixture: Some(exe) },
+                desktop: Desktop {
+                    fixture: Some(exe),
+                    ..Default::default()
+                },
                 db,
                 id,
             }
@@ -524,6 +541,28 @@ mod tests {
         fs::remove_file(no_app.desktop.fixture.as_ref().unwrap()).unwrap();
         assert_eq!(no_app.switch(), Ok(Notice::Switched));
         assert!(!no_app.temp.0.join("seen").exists());
+    }
+    #[test]
+    #[ignore = "requires a locally built mock desktop"]
+    fn desktop_flow_automatic_graceful_switch() {
+        let mut d = Demo::new("exit");
+        d.start();
+        d.desktop.expected_source = Some(1);
+        assert_eq!(d.switch(), Ok(Notice::Switched));
+        assert_eq!(d.db.active_id(P), Ok(Some(d.id)));
+        assert!(d.seen().ends_with(" target"));
+    }
+    #[test]
+    #[ignore = "requires a locally built mock desktop"]
+    fn desktop_flow_automatic_never_forces_exit() {
+        let mut d = Demo::new("tray");
+        d.start();
+        d.desktop.expected_source = Some(10);
+        assert_eq!(d.switch(), Err(Error::Conflict));
+        d.desktop.expected_source = Some(1);
+        assert_eq!(d.switch(), Err(Error::Desktop));
+        assert_eq!(d.db.active_id(P), Ok(Some(1)));
+        assert!(!d.desktop.instances().unwrap().is_empty());
     }
     #[test]
     #[ignore = "requires a locally built mock desktop"]

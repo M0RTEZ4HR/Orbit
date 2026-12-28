@@ -44,8 +44,16 @@ pub fn codex(account: &Value, limits: &Value, expected: &Identity) -> Result<Usa
         let Some(used) = number(&row["usedPercent"]) else {
             continue;
         };
+        if used < 0. {
+            return Err(Error::Quota);
+        }
+        // A rounded display value must never trigger a switch while quota remains.
         let window = Some(Window {
-            left: percent(100. - used),
+            left: if used < 100. {
+                percent(100. - used).max(1)
+            } else {
+                0
+            },
             reset: timestamp(&row["resetsAt"]),
         });
         match row["windowDurationMins"]
@@ -167,6 +175,18 @@ mod tests {
         );
         r["accountId"] = "x".into();
         assert_eq!(codex(&a, &r, &e).unwrap_err(), Error::Mismatch);
+    }
+    #[test]
+    fn partial_percent_does_not_trigger_rotation() {
+        let a = json!({"account":{"type":"chatgpt"}});
+        let r = json!({"rateLimits":{"primary":{"usedPercent":99.99,"windowDurationMins":300}}});
+        assert_eq!(
+            codex(&a, &r, &Identity::default()).unwrap().groups[0]
+                .short
+                .unwrap()
+                .left,
+            1
+        );
     }
     #[test]
     fn group_no_fake_weekly() {

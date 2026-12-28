@@ -15,6 +15,10 @@ fn main() {
     );
     assert!(env::var_os("OPENAI_API_KEY").is_none());
     assert!(env::var_os("CODEX_ACCESS_TOKEN").is_none());
+    let login = std::fs::read_to_string(home.join("auth.json")).unwrap();
+    let sample = [("empty", 100), ("next", 64), ("best", 11)]
+        .into_iter()
+        .find(|(name, _)| login.contains(&format!("test-{name}")));
     let mut read = 0;
     let mut limits = 0;
     for line in io::stdin()
@@ -35,6 +39,12 @@ fn main() {
             println!(r#"{{"method":"notification","params":{{}}}}"#);
             "{}"
         } else if line.contains("account/read") {
+            if let Some((name, _)) = sample {
+                println!(
+                    r#"{{"id":{id},"result":{{"account":{{"type":"chatgpt","email":"{name}@example.test"}}}}}}"#
+                );
+                continue;
+            }
             read += 1;
             if read == 1 {
                 assert!(line.contains("\"refreshToken\":false"));
@@ -45,6 +55,17 @@ fn main() {
             assert!(!line.contains("params"));
             r#"{"account":{"type":"chatgpt","email":"solo@example.test","planType":"plus"}}"#
         } else if line.contains("account/rateLimits/read") {
+            if let Some((name, used)) = sample {
+                let reset = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs()
+                    + 9000;
+                println!(
+                    r#"{{"id":{id},"result":{{"accountId":"{name}","rateLimits":{{"primary":{{"usedPercent":{used},"windowDurationMins":300,"resetsAt":{reset}}}}}}}}}"#
+                );
+                continue;
+            }
             limits += 1;
             if limits == 1 {
                 println!(r#"{{"id":{id},"error":{{"code":-32602}}}}"#);

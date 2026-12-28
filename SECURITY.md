@@ -10,7 +10,13 @@ The saved vault lives under `%LOCALAPPDATA%\Codex Orbit`. The vault uses Windows
 
 The active Codex file and Antigravity provider storage keep their required formats. A CLI operation briefly creates a private `session-…` directory under the Orbit data directory, including a plaintext provider login during a usage read. The worker removes its directory on normal return, cancellation or handled error. After a crash, quit Orbit and any child CLI it started before reviewing leftover session directories. Never send those directories, a vault, a login file, or screenshots showing real accounts in a bug report.
 
-The popup receives only display data and status codes. Account identity claims are metadata for consistency checks. Only the provider can authenticate a login. Orbit has no telemetry service. Login and refresh invoke the selected CLI, which can make network requests to its provider. Environment overrides and the native executable in your search path must be trusted. Login and timed-out operations are never automatically replayed by the RPC compatibility fallback.
+The account worker sends display data and status codes to the popup. The optional bot token is entered separately in the masked Telegram field. The bot and project settings use separate DPAPI-protected local files. Read the [automation guide](docs/automation.md) before linking any projects or enabling network control. Account identity claims are metadata for consistency checks. Only the provider can authenticate a login. Orbit has no telemetry service. Login and refresh invoke the selected CLI, which can make network requests to its provider. Environment overrides and the native executable in your search path must be trusted. Login and timed-out operations are never automatically replayed by the RPC compatibility fallback.
+
+## Optional remote control
+
+Turning on the Telegram integration allows the configured numeric user ID to manage locally linked conversations in a private bot chat. Use a dedicated bot. The Bot API receives commands, menu selections, numeric chat slots, model identifiers, reasoning levels, progress and quota summaries. The bot token authenticates requests to Telegram over HTTPS. No profile login, conversation title, transcript, project path or continuation message belongs in a status report.
+
+Starting a turn can send conversation and project context to the selected account’s provider. Review project access before enabling switching or auto-continue. The local control socket is used only if a compatible Codex server already exposes it. Orbit never installs a daemon to apply reasoning settings. For live updates, experimental flags are scoped to Orbit’s worker.
 
 ## Switching and recovery
 

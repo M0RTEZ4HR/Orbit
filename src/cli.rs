@@ -26,7 +26,7 @@ pub fn file(dir: &Path, p: Provider) -> PathBuf {
         dir.join(".gemini/antigravity-cli").join(p.filename())
     }
 }
-fn locate(p: Provider) -> Result<PathBuf> {
+pub(crate) fn locate(p: Provider) -> Result<PathBuf> {
     let codex = p == Provider::Codex;
     let key = if codex {
         "CODEX_CLI_PATH"

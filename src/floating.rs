@@ -17,6 +17,7 @@ use windows_sys::Win32::{
 const KEY: &str = r"Software\Orbit\UI";
 const VALUE: &str = "FloatingV1";
 const SIZE: i32 = 56;
+const MK_LBUTTON: WPARAM = 0x0001;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
     pub l: i32,
@@ -61,20 +62,14 @@ impl Area {
             }
         }
     }
-    fn position(self, cx: i32, cy: i32, snap: bool) -> Dock {
-        let size = (SIZE * self.dpi as i32 + 48) / 96;
-        let (right, bottom) = ((self.r - size).max(self.l), (self.b - size).max(self.t));
-        let mut x = (cx - size / 2).clamp(self.l, right);
-        let mut y = (cy - size / 2).clamp(self.t, bottom);
-        if snap {
-            let d = [x - self.l, right - x, y - self.t, bottom - y];
-            match (0..4).min_by_key(|&i| d[i]).unwrap() {
-                0 => x = self.l,
-                1 => x = right,
-                2 => y = self.t,
-                _ => y = bottom,
-            }
-        }
+    // Preserve the requested center. Clamp only the part outside the monitor's work area.
+    fn position(self, cx: i32, cy: i32) -> Dock {
+        let size = ((SIZE * self.dpi as i32 + 48) / 96)
+            .min(self.r - self.l)
+            .min(self.b - self.t)
+            .max(1);
+        let x = (cx - size / 2).clamp(self.l, (self.r - size).max(self.l));
+        let y = (cy - size / 2).clamp(self.t, (self.b - size).max(self.t));
         Dock {
             x,
             y,
@@ -90,19 +85,29 @@ impl Dock {
     pub fn popup(self, w: i32, h: i32) -> (i32, i32) {
         let a = self.area;
         let (cx, cy) = self.center();
-        let (x, y) = if self.x == a.l {
-            (self.x + self.size + 8, cy - h / 2)
-        } else if self.x + self.size == a.r {
-            (self.x - w - 8, cy - h / 2)
-        } else if self.y == a.t {
-            (cx - w / 2, self.y + self.size + 8)
+        // Pick the side with most room after accounting for the actual panel dimensions.
+        // Tight layouts sacrifice the exterior margin before obscuring the button.
+        let left = self.x - a.l - w;
+        let right = a.r - self.x - self.size - w;
+        let above = self.y - a.t - h;
+        let below = a.b - self.y - self.size - h;
+        let space = left.max(right).max(above).max(below);
+        let margin = (space / 2).clamp(0, 6);
+        let gap = (space - margin).clamp(0, 8);
+        let (x, y) = if space == right {
+            (self.x + self.size + gap, cy - h / 2)
+        } else if space == left {
+            (self.x - w - gap, cy - h / 2)
+        } else if space == below {
+            (cx - w / 2, self.y + self.size + gap)
         } else {
-            (cx - w / 2, self.y - h - 8)
+            (cx - w / 2, self.y - h - gap)
         };
-        (
-            x.clamp(a.l + 6, (a.r - w - 6).max(a.l + 6)),
-            y.clamp(a.t + 6, (a.b - h - 6).max(a.t + 6)),
-        )
+        let clamp = |p: i32, start: i32, end: i32| {
+            let inset = margin.min((end - start).max(0) / 2);
+            p.clamp(start + inset, (end - inset).max(start + inset))
+        };
+        (clamp(x, a.l, a.r - w), clamp(y, a.t, a.b - h))
     }
 }
 
@@ -126,10 +131,10 @@ fn load(demo: bool) -> (Dock, bool) {
         && data[1].unsigned_abs() < 1_000_000
     {
         let [x, y, hidden] = data;
-        return (Area::near(x, y).position(x, y, true), hidden == 0);
+        return (Area::near(x, y).position(x, y), hidden == 0);
     }
     let a = Area::near(0, 0);
-    (a.position(a.r, a.t + (a.b - a.t) / 2, true), true)
+    (a.position(a.r, a.t + (a.b - a.t) / 2), true)
 }
 
 pub struct Button {
@@ -231,8 +236,8 @@ impl Button {
             self.save(on)
         }
     }
-    fn place(&mut self, x: i32, y: i32, snap: bool) {
-        let next = Area::near(x, y).position(x, y, snap);
+    fn place(&mut self, x: i32, y: i32) {
+        let next = Area::near(x, y).position(x, y);
         if next.size != self.dock.size {
             let Ok(frame) = Frame::new(next.size) else {
                 return;
@@ -255,7 +260,7 @@ impl Button {
     }
     pub fn redock(&mut self) {
         let (cx, cy) = self.dock.center();
-        self.place(cx, cy, true);
+        self.place(cx, cy);
     }
     pub fn invalidate(&self) {
         unsafe {
@@ -270,12 +275,16 @@ impl Button {
     // Captured mouse coordinates are relative to the moving button, including negative offsets.
     fn motion(&mut self, x: i32, y: i32) {
         if let Some((dx, dy)) = self.drag {
-            if !self.moved && (x - dx).abs().max((y - dy).abs()) < (self.dock.size / 12).max(4) {
+            // Measure the grab offset from the center so crossing a DPI boundary
+            // never shifts the next pointer sample by half the change in size.
+            let half = self.dock.size / 2;
+            let (mx, my) = (x - half - dx, y - half - dy);
+            if !self.moved && mx.abs().max(my.abs()) < (self.dock.size / 12).max(4) {
                 return;
             }
             self.moved = true;
             let (cx, cy) = self.dock.center();
-            self.place(cx + x - dx, cy + y - dy, false);
+            self.place(cx + mx, cy + my);
         }
     }
     pub fn message(&mut self, s: &State, msg: u32, w: WPARAM, l: LPARAM) -> Event {
@@ -290,12 +299,14 @@ impl Button {
                     EndPaint(self.hwnd, &ps);
                 }
                 WM_LBUTTONDOWN => {
-                    self.drag = Some((x, y));
+                    let half = self.dock.size / 2;
+                    self.drag = Some((x - half, y - half));
                     self.moved = false;
                     SetCapture(self.hwnd);
                     self.invalidate()
                 }
-                WM_MOUSEMOVE => self.motion(x, y),
+                // Capture or a window move may generate a cursor update even when no button is held.
+                WM_MOUSEMOVE if w & MK_LBUTTON != 0 => self.motion(x, y),
                 WM_LBUTTONUP if self.drag.is_some() => {
                     self.motion(x, y);
                     self.drag = None;
@@ -304,7 +315,6 @@ impl Button {
                     if !self.moved {
                         return Event::Click;
                     }
-                    self.redock();
                     self.save(true);
                 }
                 WM_CAPTURECHANGED | WM_CANCELMODE if self.drag.take().is_some() => {
@@ -345,7 +355,7 @@ mod tests {
                 dpi,
             };
             for (dx, dy, edge) in [(2, 450, 0), (1919, 820, 1), (900, 1, 2), (730, 1079, 3)] {
-                let d = a.position(l + dx, t + dy, true);
+                let d = a.position(l + dx, t + dy);
                 assert!(
                     [
                         d.x == a.l,
@@ -357,57 +367,63 @@ mod tests {
                 let (x, y) = d.popup(468, 724);
                 assert!(x >= a.l && y >= a.t && x + 468 <= a.r && y + 724 <= a.b);
                 let (cx, cy) = d.center();
-                assert_eq!(d, a.position(cx, cy, true));
+                assert_eq!(d, a.position(cx, cy));
             }
         }
     }
     #[test]
-    fn drag_then_snap_keeps_tangential_position() {
-        let a = Area {
-            l: 0,
-            t: 0,
-            r: 1366,
-            b: 720,
-            dpi: 96,
-        };
-        let mut motion_error = [0i64; 3];
-        let mut release_error = [0i64; 3];
-        for x in (30..1336).step_by(29) {
-            for y in (30..690).step_by(31) {
-                let direct = a.position(x, y, false);
-                let dock = a.position(x, y, true);
-                let (cx, cy) = dock.center();
-                let (fx, fy) = direct.center();
-                assert_eq!((fx, fy), (x, y));
-                // Compare fixed edge centers, continuous edge snapping and release-only snapping.
-                let distance = |(px, py): (i32, i32)| i64::from((px - x).abs() + (py - y).abs());
-                let fixed = [(28, 360), (1338, 360), (683, 28), (683, 692)]
-                    .into_iter()
-                    .map(distance)
-                    .min()
-                    .unwrap();
-                for (i, (moving, released)) in [
-                    (fixed, fixed),
-                    (distance((cx, cy)), distance((cx, cy))),
-                    (distance((fx, fy)), distance((cx, cy))),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    motion_error[i] += moving;
-                    release_error[i] += released;
+    fn arbitrary_centers_survive_save_and_reload() {
+        for (l, t, dpi) in [(0, 0, 96), (-1920, -72, 120), (1920, 180, 192)] {
+            let area = Area {
+                l,
+                t,
+                r: l + 1366,
+                b: t + 720,
+                dpi,
+            };
+            let radius = (SIZE * dpi as i32 + 48) / 96 / 2;
+            for x in (l + radius..area.r - radius).step_by(29) {
+                for y in (t + radius..area.b - radius).step_by(31) {
+                    let dock = area.position(x, y);
+                    let (cx, cy) = dock.center();
+                    assert_eq!((cx, cy), (x, y));
+                    assert_eq!(area.position(cx, cy), dock);
                 }
-                assert_eq!(
-                    (cx - x).abs() + (cy - y).abs(),
-                    [x - 28, 1338 - x, y - 28, 692 - y]
-                        .into_iter()
-                        .min()
-                        .unwrap()
-                );
             }
         }
-        assert_eq!(motion_error[2], 0);
-        assert!(motion_error[2] < motion_error[1] && release_error[2] < release_error[0]);
-        assert_eq!(release_error[2], release_error[1]);
+    }
+    #[test]
+    fn popup_avoids_button_whenever_room_remains() {
+        for (width, height) in [(1366, 768), (720, 1280), (600, 740), (525, 724)] {
+            let area = Area {
+                l: -width,
+                t: -30,
+                r: 0,
+                b: height - 30,
+                dpi: 96,
+            };
+            for x in (area.l - 200..area.r + 200).step_by(17) {
+                for y in (area.t - 200..area.b + 200).step_by(23) {
+                    let b = area.position(x, y);
+                    let (l, t) = b.popup(468, 724);
+                    assert!(b.x >= area.l && b.x + b.size <= area.r);
+                    assert!(b.y >= area.t && b.y + b.size <= area.b);
+                    assert!(l >= area.l && l + 468 <= area.r);
+                    assert!(t >= area.t && t + 724 <= area.b);
+                    let fits = b.x - area.l >= 468
+                        || area.r - b.x - b.size >= 468
+                        || b.y - area.t >= 724
+                        || area.b - b.y - b.size >= 724;
+                    if fits {
+                        assert!(
+                            l + 468 <= b.x
+                                || l >= b.x + b.size
+                                || t + 724 <= b.y
+                                || t >= b.y + b.size
+                        );
+                    }
+                }
+            }
+        }
     }
 }

@@ -5,7 +5,25 @@ use crate::{
     paint::{Face::*, *},
     strings::status,
 };
+mod controls;
 mod pages;
+mod picker;
+use crate::automation::{Control, Field, List, Op};
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Tab {
+    Rotation,
+    Project,
+    Telegram,
+}
+impl Field {
+    pub fn tab(self) -> Tab {
+        if self == Field::Prompt {
+            Tab::Project
+        } else {
+            Tab::Telegram
+        }
+    }
+}
 pub const WIDTH: i32 = 468;
 pub const HEIGHT: i32 = 724;
 pub const FOOT: i32 = 68;
@@ -20,6 +38,9 @@ pub enum Page {
     Remove(u64),
     Settings,
     Note(u64),
+    Control(Tab),
+    Choices(List),
+    Input(Field),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
@@ -52,6 +73,11 @@ pub enum Action {
     Floating,
     NextGroup,
     TryDemo,
+    Controls(Tab),
+    Choose(List),
+    ActiveFilter(bool),
+    Input(Field),
+    Operate(Op),
 }
 #[derive(Clone, Copy, PartialEq)]
 pub struct Hit {
@@ -59,6 +85,8 @@ pub struct Hit {
     pub rect: Rect,
 }
 pub struct State {
+    pub active_filter: bool,
+    pub control: Control,
     pub cards: Vec<Card>,
     pub prefs: Prefs,
     pub page: Page,
@@ -95,6 +123,8 @@ impl State {
     }
     pub fn new(demo: bool) -> Self {
         Self {
+            active_filter: false,
+            control: Control::new(demo),
             cards: if demo { demo_cards(now()) } else { vec![] },
             prefs: Prefs::default(),
             page: Page::Home,
@@ -214,6 +244,8 @@ impl Ui<'_> {
                     | Action::Cancel
                     | Action::Back
                     | Action::Detail(_)
+                    | Action::Controls(_)
+                    | Action::Operate(Op::Stop)
                     | Action::NextGroup
                     | Action::Provider(_)
             )
@@ -368,6 +400,9 @@ impl Ui<'_> {
         self.header();
         let page = self.s.page;
         match page {
+            Page::Control(tab) => self.controls(tab),
+            Page::Choices(list) => self.choices(list),
+            Page::Input(field) => self.control_input(field),
             Page::Home => self.home(),
             Page::Add => self.add(),
             Page::Settings => self.settings(),
@@ -407,10 +442,20 @@ impl Ui<'_> {
             if self.s.cards.iter().any(|c| c.provider == self.s.provider) {
                 self.small(Rect(318, 10, 44, 44), Icon::Refresh, Action::Refresh);
             }
+            let auto = self.s.control.plan.enabled();
+            self.button(
+                Rect(211, 14, 102, 35),
+                self.t("Automation", "خودکار", "الأتمتة"),
+                Action::Controls(Tab::Rotation),
+                auto,
+            );
             self.small(Rect(364, 12, 40, 40), Icon::Cog, Action::Settings);
         } else {
             self.small(Rect(12, 12, 40, 40), Icon::Back, Action::Back);
             let title = match self.s.page {
+                Page::Control(_) => self.t("Automation", "کنترل خودکار", "الأتمتة"),
+                Page::Input(f) => self.field_name(f),
+                Page::Choices(l) => self.list_name(l),
                 Page::Settings => self.t("Settings", "تنظیمات", "الإعدادات"),
                 Page::Detail(_) => self.t("Account details", "جزئیات حساب", "تفاصيل الحساب"),
                 Page::Add => self.t("Add account", "افزودن حساب", "إضافة حساب"),
